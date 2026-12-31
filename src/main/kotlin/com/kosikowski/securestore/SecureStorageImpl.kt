@@ -11,11 +11,12 @@ import android.security.keystore.KeyProperties
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.DeterministicAead
 import com.google.crypto.tink.InsecureSecretKeyAccess
+import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.daead.DeterministicAeadConfig
-import com.google.crypto.tink.daead.DeterministicAeadKeyTemplates
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
 import com.google.crypto.tink.subtle.Hex
@@ -295,13 +296,13 @@ class SecureStorageImpl internal constructor(
     private fun protectKeyset(keysetKey: String, keysetFile: String, masterKey: Aead, primitive: Class<*>) {
         val stored = keysetContext.getSharedPreferences(keysetFile, Context.MODE_PRIVATE)
         val serialized = Hex.decode(stored.getString(keysetKey, null) ?: throw IOException("Keyset $keysetKey is missing"))
-        if (runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(serialized, masterKey, NO_ASSOCIATED_DATA) }.isSuccess) return
+        if (runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(serialized, masterKey, NO_ASSOCIATED_DATA, RegistryConfiguration.get()) }.isSuccess) return
 
         // Not decrypted by the master key: a cleartext keyset, or a Keystore failure. Only a keyset that
         // parses as cleartext and works is written back, so a failure cannot replace a good keyset.
-        val keyset = TinkProtoKeysetFormat.parseKeyset(serialized, InsecureSecretKeyAccess.get())
-        keyset.getPrimitive(primitive)
-        val encrypted = TinkProtoKeysetFormat.serializeEncryptedKeyset(keyset, masterKey, NO_ASSOCIATED_DATA)
+        val keyset = TinkProtoKeysetFormat.parseKeyset(serialized, InsecureSecretKeyAccess.get(), RegistryConfiguration.get())
+        keyset.getPrimitive(RegistryConfiguration.get(), primitive)
+        val encrypted = TinkProtoKeysetFormat.serializeEncryptedKeyset(keyset, masterKey, NO_ASSOCIATED_DATA, RegistryConfiguration.get())
         stored.edit().putString(keysetKey, Hex.encode(encrypted)).commitOrThrow()
     }
 
@@ -345,7 +346,7 @@ class SecureStorageImpl internal constructor(
     private fun openKeysetsOrThrow(): Keysets =
         try {
             removeEntriesWithLegacyNames()
-            val names = if (usesNameEncryption) NameCipher(nameKeyset().getPrimitive(DeterministicAead::class.java)) else null
+            val names = if (usesNameEncryption) NameCipher(nameKeyset().getPrimitive(RegistryConfiguration.get(), DeterministicAead::class.java)) else null
             Keysets(
                 generation = shared.generation,
                 fileAead = dataCipher(keysetAead(fileKeysetKey, fileKeysetFile)),
@@ -364,7 +365,7 @@ class SecureStorageImpl internal constructor(
         }
 
     private fun keysetAead(keysetKey: String, keysetFile: String): Aead =
-        keysetManager(keysetKey, keysetFile).keysetHandle.getPrimitive(Aead::class.java)
+        keysetManager(keysetKey, keysetFile).keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
 
     /** [keysetKey] is the preference that holds the keyset, in the shared preferences file [keysetFile]. */
     private fun keysetManager(keysetKey: String, keysetFile: String): AndroidKeysetManager =
@@ -376,13 +377,14 @@ class SecureStorageImpl internal constructor(
 
     private fun addPrimaryKey(keysetKey: String, keysetFile: String) {
         val manager = keysetManager(keysetKey, keysetFile).add(config.encryption.keyTemplate)
-        manager.setPrimary(manager.keysetHandle.keysetInfo.keyInfoList.last().keyId)
+        val keyset = manager.keysetHandle
+        manager.setPrimary(keyset.getAt(keyset.size() - 1).id)
     }
 
     private fun nameKeyset(): KeysetHandle =
         AndroidKeysetManager.Builder()
             .withSharedPref(keysetContext, namesKeysetKey, namesKeysetFile)
-            .withKeyTemplate(DeterministicAeadKeyTemplates.AES256_SIV)
+            .withKeyTemplate(KeyTemplates.get(NAME_KEY_TEMPLATE))
             .withMasterKeyUri(masterKeyUri)
             .build()
             .keysetHandle
@@ -936,6 +938,9 @@ class SecureStorageImpl internal constructor(
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val FILE_LOCK_STRIPES = 32
         val NO_ASSOCIATED_DATA = ByteArray(0)
+
+        /** AES-SIV with a 64-byte key and Tink's output prefix, as registered by DeterministicAeadConfig. */
+        const val NAME_KEY_TEMPLATE = "AES256_SIV"
         const val LEGACY_NAME_BASE64_FLAGS = android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE
 
         val sharedStates = ConcurrentHashMap<String, SharedState>()

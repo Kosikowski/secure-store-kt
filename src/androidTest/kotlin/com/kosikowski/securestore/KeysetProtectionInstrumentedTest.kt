@@ -7,6 +7,7 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.DeterministicAead
 import com.google.crypto.tink.InsecureSecretKeyAccess
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AeadKeyTemplates
@@ -173,14 +174,14 @@ class KeysetProtectionInstrumentedTest {
             .withKeyTemplate(AeadKeyTemplates.AES256_GCM)
             .build()
             .keysetHandle
-            .getPrimitive(Aead::class.java)
+            .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
 
     /** Replaces a keyset the store encrypted with the same keyset in cleartext. */
     private fun storeInCleartext(keyset: Keyset, alias: String = masterKeyAlias) {
         val handle: KeysetHandle =
-            TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(StorageMode.DEVICE_PROTECTED, keyset)), masterKey(alias), ByteArray(0))
-        val cleartext = TinkProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get())
+            TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(StorageMode.DEVICE_PROTECTED, keyset)), masterKey(alias), ByteArray(0), RegistryConfiguration.get())
+        val cleartext = TinkProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get(), RegistryConfiguration.get())
         assertTrue(
             StorageMode.DEVICE_PROTECTED.storage().getSharedPreferences(keyset.file, Context.MODE_PRIVATE)
                 .edit().putString(keyset.key, Hex.encode(cleartext)).commit(),
@@ -198,13 +199,13 @@ class KeysetProtectionInstrumentedTest {
         AeadConfig.register()
         DeterministicAeadConfig.register()
         val handle =
-            runCatching { TinkProtoKeysetFormat.parseKeyset(Hex.decode(storedKeyset(mode, keyset)), InsecureSecretKeyAccess.get()) }
+            runCatching { TinkProtoKeysetFormat.parseKeyset(Hex.decode(storedKeyset(mode, keyset)), InsecureSecretKeyAccess.get(), RegistryConfiguration.get()) }
                 .getOrNull() ?: return false
-        return listOf(Aead::class.java, DeterministicAead::class.java).any { runCatching { handle.getPrimitive(it) }.isSuccess }
+        return listOf(Aead::class.java, DeterministicAead::class.java).any { runCatching { handle.getPrimitive(RegistryConfiguration.get(), it) }.isSuccess }
     }
 
     private fun isEncryptedWithMasterKey(mode: StorageMode, keyset: Keyset): Boolean =
-        runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(mode, keyset)), masterKey(), ByteArray(0)) }.isSuccess
+        runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(mode, keyset)), masterKey(), ByteArray(0), RegistryConfiguration.get()) }.isSuccess
 
     private fun masterKey(alias: String = masterKeyAlias): Aead = AndroidKeystoreKmsClient().getAead("android-keystore://$alias")
 

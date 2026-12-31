@@ -5,8 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AeadKeyTemplates
+import com.google.crypto.tink.aead.PredefinedAeadParameters
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
 import kotlinx.coroutines.runBlocking
@@ -121,7 +123,7 @@ class KeystoreFailureInstrumentedTest {
             }
             val keysetsBefore = storedKeysets()
             AeadConfig.register()
-            val anotherKey = KeysetHandle.generateNew(AeadKeyTemplates.AES256_GCM).getPrimitive(Aead::class.java)
+            val anotherKey = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get()).getPrimitive(RegistryConfiguration.get(), Aead::class.java)
 
             // An encrypted keyset the master key fails to decrypt is not a cleartext keyset: it must not be rewritten.
             val storage = SecureStorageImpl(context, config(), masterKeyProvider = { anotherKey })
@@ -185,7 +187,7 @@ class KeystoreFailureInstrumentedTest {
             .withKeyTemplate(AeadKeyTemplates.AES256_GCM)
             .build()
             .keysetHandle
-            .getPrimitive(Aead::class.java)
+            .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
 
     private fun storedKeysets(): List<Map<String, *>> =

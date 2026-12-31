@@ -5,6 +5,7 @@ import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
+import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AeadKeyTemplates
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
@@ -113,7 +114,7 @@ class NameEncryptionInstrumentedTest {
                     .withMasterKeyUri("android-keystore://secure_store_master_key_$namespace")
                     .build()
                     .keysetHandle
-                    .getPrimitive(Aead::class.java)
+                    .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
             val legacyKey = legacyNames.encryptName(KEY)
             values.edit().putString(legacyKey, "unreadable").putString(PLAIN_KEY, "written without key encryption").commit()
             blobDirectory.mkdirs()
