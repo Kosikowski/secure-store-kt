@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
 ### Security
 
 - Blob names are checked when `encryptFileNames` is off, where the name is the name of the file. `saveBlob`, `readBlob`, `deleteBlob` and `blobExists` throw `IllegalArgumentException` for an empty name, `.`, `..` and names containing `/` or a NUL character. Before, a name such as `../../shared_prefs/x.xml` read, wrote or deleted a file anywhere in the app's storage, and `deleteBlob("")` deleted the blob directory when it was empty. Names are not restricted when `encryptFileNames` is on
@@ -162,7 +164,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - kotlinx.serialization 1.6.2
 - AndroidX Core KTX 1.12.0
 
-[Unreleased]: https://github.com/Kosikowski/secure-store-kt/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Kosikowski/secure-store-kt/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Kosikowski/secure-store-kt/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Kosikowski/secure-store-kt/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Kosikowski/secure-store-kt/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/Kosikowski/secure-store-kt/releases/tag/v0.1.0
