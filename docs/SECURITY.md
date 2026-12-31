@@ -66,8 +66,23 @@ always has the same stored name in a store, which shows when a name is written a
 ### Secure Memory
 
 When `secureMemory` is enabled:
-- Sensitive byte arrays are zeroed after use
+- The byte arrays the store creates while encrypting and decrypting values are zeroed after use
 - Reduces exposure window for memory attacks
+
+It does not touch what belongs to the app: the array passed to `saveBlob`, and the strings and arrays
+that reads return, stay as they are. Wipe your own arrays once you no longer need them.
+
+### Keysets Are Always Encrypted
+
+Tink writes a keyset in cleartext, with only a log message, when the Android Keystore fails while the
+keyset is created. SecureStore checks every keyset when it opens: one the master key does not decrypt is
+encrypted with it, and while that is not possible every operation throws `InitializationException`.
+
+### Blob Names
+
+Without `encryptFileNames` a blob's name is the name of its file. Names that are not plain file names
+(empty, `.`, `..`, or containing `/`) are rejected with `IllegalArgumentException`, so a name taken from
+untrusted input cannot address a file outside the store.
 
 ## Configuration Presets
 

@@ -1,12 +1,9 @@
-# Consumer ProGuard rules for SecureStore library users
+# Consumer ProGuard/R8 rules for apps that use SecureStore.
+#
+# Nothing in the library is reached by reflection, so its own classes need no rules. Tink ships the
+# rule its shaded Protobuf classes need (META-INF/proguard/protobuf.pro), and kotlinx.serialization
+# ships its own, so neither is repeated here: keeping all of Tink would stop apps from shrinking it.
 
-# Keep SecureStorage API
--keep interface com.kosikowski.securestore.SecureStorage { *; }
--keep class com.kosikowski.securestore.SecureStorageImpl {
-    public <init>(...);
-}
-
-# Tink requires reflection
--keep class com.google.crypto.tink.** { *; }
+# Tink refers to optional classes (such as the Google API client and joda-time) that are not on an
+# Android app's classpath.
 -dontwarn com.google.crypto.tink.**
-

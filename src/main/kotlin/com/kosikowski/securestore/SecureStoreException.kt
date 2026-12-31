@@ -10,7 +10,6 @@ sealed class SecureStoreException(
     override val message: String,
     override val cause: Throwable? = null,
 ) : Exception(message, cause) {
-
     /**
      * Thrown when SecureStore fails to initialize.
      * This typically indicates issues with Tink configuration or Android Keystore.
@@ -81,4 +80,3 @@ sealed class SecureStoreException(
         cause: Throwable? = null,
     ) : SecureStoreException(message, cause)
 }
-

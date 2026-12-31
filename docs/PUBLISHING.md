@@ -90,6 +90,8 @@ When you create a GitHub Release, the CI workflow automatically:
 
 The published version comes from `version` in `build.gradle.kts`, not from the release tag, so bump it
 before creating the release. Maven Central rejects a version that already exists.
+The publish workflow stops before publishing when the release tag, without a leading `v`, is not that
+version.
 
 1. **Update version** in `build.gradle.kts`, the `## [Unreleased]` section of `docs/CHANGELOG.md`, and the
    dependency snippets in `README.md` and `docs/*.md`:

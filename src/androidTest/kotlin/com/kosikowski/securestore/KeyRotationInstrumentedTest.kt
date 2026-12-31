@@ -17,7 +17,6 @@ import java.security.KeyStore
 
 @RunWith(AndroidJUnit4::class)
 class KeyRotationInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "key_rotation_${System.nanoTime()}"
@@ -31,7 +30,9 @@ class KeyRotationInstrumentedTest {
     fun tearDown() =
         runBlocking {
             SecureStorageImpl(context, config).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -41,32 +42,39 @@ class KeyRotationInstrumentedTest {
             val otherInstance = SecureStorageImpl(context, config)
             storage.putString(KEY, VALUE)
             storage.saveBlob(BLOB, CONTENT)
-            val primaryBefore = prefsKeysetInfo().primaryKeyId
+            val primaryBefore = prefsKeyset().primary.id
 
             storage.rotateKeys()
 
-            val keysetInfo = prefsKeysetInfo()
-            assertEquals(2, keysetInfo.keyInfoCount)
-            assertNotEquals(primaryBefore, keysetInfo.primaryKeyId)
+            val keyset = prefsKeyset()
+            assertEquals(2, keyset.size())
+            assertNotEquals(primaryBefore, keyset.primary.id)
             assertEquals(VALUE, SecureStorageImpl(context, config).getString(KEY))
             assertArrayEquals(CONTENT, SecureStorageImpl(context, config).readBlob(BLOB))
 
             otherInstance.putString(KEY, NEW_VALUE)
-            assertEquals(keysetInfo.primaryKeyId, storedValueKeyId())
+            assertEquals(keyset.primary.id, storedValueKeyId())
             assertEquals(NEW_VALUE, storage.getString(KEY))
         }
 
-    private fun prefsKeysetInfo() =
+    private fun prefsKeyset() =
         AndroidKeysetManager.Builder()
-            .withSharedPref(KeysetStorageContext(deviceProtectedContext), "secure_storage_prefs_keyset_pref_$namespace", "secure_storage_prefs_key_$namespace")
+            .withSharedPref(
+                KeysetStorageContext(deviceProtectedContext),
+                "secure_storage_prefs_keyset_pref_$namespace",
+                "secure_storage_prefs_key_$namespace",
+            )
             .withMasterKeyUri("android-keystore://secure_store_master_key_$namespace")
             .build()
             .keysetHandle
-            .keysetInfo
 
     /** Tink prefixes ciphertext with a version byte and the id of the key that produced it. */
     private fun storedValueKeyId(): Int {
-        val stored = deviceProtectedContext.getSharedPreferences("secure_storage_prefs_$namespace", Context.MODE_PRIVATE).getString(KEY, null)
+        val stored =
+            deviceProtectedContext.getSharedPreferences(
+                "secure_storage_prefs_$namespace",
+                Context.MODE_PRIVATE,
+            ).getString(KEY, null)
         return ByteBuffer.wrap(Base64.decode(stored, Base64.DEFAULT), 1, 4).int
     }
 

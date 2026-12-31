@@ -298,9 +298,16 @@ cacheStorage.getString("key") // Returns null
 ```
 
 Stores that share a namespace and storage mode share their data and keysets, so they must use the same
-`masterKeyAlias`; creating one with a different alias throws `IllegalArgumentException`. Settings that
-change how data is stored (`encryptKeys`, `encryptFileNames`, `useAssociatedData`) should also match,
-or each store only reads what it wrote itself.
+`masterKeyAlias` and the same settings that change how data is stored (`encryptKeys`, `encryptFileNames`,
+`useAssociatedData`); creating one that differs throws `IllegalArgumentException`. `DEFAULT` and
+`PERFORMANCE` both use the `default` namespace and differ in `useAssociatedData`, so give one of them its
+own namespace to use both.
+
+### Blob Names
+
+Unless `encryptFileNames` is on, a blob's name is the name of its file, so it must be a plain file name:
+not empty, not `.` or `..`, and without `/`. Blob operations throw `IllegalArgumentException` for any
+other name. With `encryptFileNames` any name is accepted.
 
 ### Dependency Injection
 
@@ -500,7 +507,8 @@ interface SecureStorage {
 
 ## ProGuard / R8
 
-No special configuration needed. The library is R8-friendly.
+No special configuration needed. The library adds no keep rules of its own; Tink and
+kotlinx.serialization ship the rules they need.
 
 ## Testing
 

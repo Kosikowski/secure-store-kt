@@ -27,8 +27,14 @@ You need either:
 ./gradlew connectedAndroidTest
 ```
 
-CI runs both on every pull request, the instrumented tests on an API 30 emulator
+CI runs both on every pull request, the instrumented tests on API 30 and API 34 emulators
 (`.github/workflows/ci.yml`).
+
+`connectedAndroidTest` runs on every connected device. To use one of several, name it:
+
+```bash
+ANDROID_SERIAL=emulator-5554 ./gradlew connectedAndroidTest
+```
 
 ### Running Specific Tests
 
@@ -91,23 +97,50 @@ emulator -avd test_device
 
 ```
 src/test/kotlin/com/kosikowski/securestore/
-└── KeysetLossTest.kt                     # 8 tests: which failures mean the keysets are lost
+├── KeysetLossTest.kt                     # 8 tests: which failures mean the keysets are lost
+├── BlobFileNameTest.kt                   # 5 tests: which blob names are plain file names
+└── ValueWriteFailureTest.kt              # 5 tests: which exception a failed putString/putObject throws
 
 src/androidTest/kotlin/com/kosikowski/securestore/
 ├── SecureStorageInstrumentedTest.kt      # 38 tests: strings, objects, blobs, thread safety, edge cases, configuration
 ├── KeysetLossInstrumentedTest.kt         # 9 tests: lost master key or corrupt keyset, RESET/THROW, reset(), onKeysetReset
 ├── KeysetStorageInstrumentedTest.kt      # 5 tests: where keysets are stored, copying keysets written by 1.0.0
-├── StoreInstancesInstrumentedTest.kt     # 6 tests: several instances of one store, resets during writes, blob locks, master key aliases, presets
+├── StoreInstancesInstrumentedTest.kt     # 11 tests: several instances of one store, resets during writes, blob locks, master key aliases,
+│                                         #           settings a namespace must agree on, the Keystore probe alias, presets
+├── BlobNamesAndFailuresInstrumentedTest.kt    # 12 tests: blob names that are not plain file names, blob files that cannot be read,
+│                                              #           deleted or listed, tampered blobs under each policy, secureMemory
+├── DecryptionFailurePolicyInstrumentedTest.kt # 6 tests: values that cannot be decrypted under each policy, values that do not fit the serializer
+├── KeysetProtectionInstrumentedTest.kt   # 5 tests: cleartext keysets are encrypted with the master key on open
+├── KeystoreFailureInstrumentedTest.kt    # 4 tests: a Keystore that fails when asked for the master key (injected through the
+│                                         #          internal constructor): nothing is lost, reset or written
+├── WriteFailuresInstrumentedTest.kt      # 2 tests: exceptions when shared preferences cannot be written
+├── EncryptionFailureInstrumentedTest.kt  # 4 tests: a cipher that fails (injected through the internal constructor): EncryptionException
+│                                         #          from putString, putObject and saveBlob, nothing stored; reads follow the policy
 ├── NameEncryptionInstrumentedTest.kt     # 4 tests: encrypted key and file names, removal of 1.0.0 entries
 ├── BlobFilesInstrumentedTest.kt          # 3 tests: atomic blob writes
-├── KeyProtectionInstrumentedTest.kt      # 2 tests: HARDWARE_REQUIRED and isHardwareBacked
+├── KeyProtectionInstrumentedTest.kt      # 5 tests: HARDWARE_REQUIRED (checked before anything is written, with existing keysets,
+│                                         #          after a lost master key) and isHardwareBacked
 └── KeyRotationInstrumentedTest.kt        # 1 test: rotateKeys()
 ```
 
-**Total: 8 unit tests and 68 instrumented tests.**
+**Total: 18 unit tests and 109 instrumented tests.**
 
 The key protection tests check where Android Keystore actually keeps the master key, so they pass both
 on devices with secure hardware and on emulators that keep keys in software.
+
+## Test Scripts
+
+| Script | What it checks | Needs | Result |
+|--------|----------------|-------|--------|
+| [`scripts/r8-consumer-check.sh`](../scripts/r8-consumer-check.sh) | The library works in an app shrunk by R8 with only the rules the library ships. Builds the [`r8-consumer`](../r8-consumer/README.md) app, installs it, starts its self-check and removes it again | `adb`, one device or emulator (API 24+), `ANDROID_SERIAL` when several are connected | `RESULT PASS` or `RESULT FAIL` with the stack trace on standard output; exit status 0, 1, or 2 when no result appeared |
+
+```bash
+ANDROID_SERIAL=emulator-5554 ./scripts/r8-consumer-check.sh
+```
+
+`./gradlew build` builds the shrunk APK too, which catches a class R8 cannot find, but only the script
+shows that the shrunk app works. CI runs it after the instrumented tests. Run it after changing
+`consumer-rules.pro` or the Tink version.
 
 ## Test Reports
 
@@ -135,7 +168,7 @@ build/reports/androidTests/connected/debug/index.html
 
 ## Test Execution Time
 
-The 68 instrumented tests take about a minute on a physical device (an Android 12 terminal); emulators
+The 109 instrumented tests take about a minute on a physical device (an Android 12 terminal); emulators
 are slower. The unit tests take a few seconds.
 
 ## Adding New Tests

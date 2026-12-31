@@ -1,7 +1,7 @@
 package com.kosikowski.securestore
 
-import com.google.crypto.tink.proto.KeyTemplate
 import com.google.crypto.tink.aead.AeadKeyTemplates
+import com.google.crypto.tink.proto.KeyTemplate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -74,7 +74,11 @@ enum class StorageMode {
 }
 
 /**
- * Behavior when decryption fails (e.g., corrupted data, key issues).
+ * Behavior when a stored value or blob cannot be decrypted (e.g., corrupted data, key issues).
+ *
+ * The policy covers decryption only. A blob file that cannot be read fails with
+ * [SecureStoreException.StorageException] under every policy, and a value that decrypts but does not fit
+ * the serializer passed to [SecureStorage.getObject] is never deleted.
  */
 enum class DecryptionFailurePolicy {
     /**
@@ -88,7 +92,7 @@ enum class DecryptionFailurePolicy {
     THROW_EXCEPTION,
 
     /**
-     * Delete the corrupted entry and return null.
+     * Delete the entry that cannot be decrypted and return null.
      */
     DELETE_AND_RETURN_NULL,
 }
@@ -139,7 +143,7 @@ enum class KeysetLossPolicy {
  * @property namespace Custom namespace for key storage (allows multiple independent stores)
  * @property masterKeyAlias Master key alias in Android Keystore
  * @property ioDispatcher Coroutine dispatcher for IO operations
- * @property secureMemory Whether to wipe sensitive data from memory after use
+ * @property secureMemory Whether to wipe the store's own temporary copies of values from memory after use
  * @property enableKeyRotation Has no effect; see [SecureStorage.rotateKeys]
  * @property keysetLossPolicy Policy when the keysets can no longer be opened
  * @property onKeysetReset Called when [KeysetLossPolicy.RESET] discarded the stored data
@@ -161,7 +165,6 @@ class SecureStoreConfig private constructor(
     val keysetLossPolicy: KeysetLossPolicy,
     val onKeysetReset: (cause: Throwable) -> Unit,
 ) {
-
     /**
      * Builder for [SecureStoreConfig].
      */
@@ -222,30 +225,35 @@ class SecureStoreConfig private constructor(
          * Set policy for decryption failures.
          * Default: RETURN_NULL
          */
-        fun decryptionFailurePolicy(policy: DecryptionFailurePolicy) = apply {
-            this.decryptionFailurePolicy = policy
-        }
+        fun decryptionFailurePolicy(policy: DecryptionFailurePolicy) =
+            apply {
+                this.decryptionFailurePolicy = policy
+            }
 
         /**
          * Set namespace for isolated storage instances.
-         * Allows multiple independent SecureStore instances.
+         * Allows multiple independent SecureStore instances. Stores that share a namespace share its
+         * entries and must use the same [masterKeyAlias], [encryptKeys], [encryptFileNames] and
+         * [useAssociatedData]; [SecureStorageImpl] rejects a store that does not.
          * Default: "default"
          */
-        fun namespace(ns: String) = apply {
-            require(ns.matches(Regex("^[a-zA-Z0-9_-]+$"))) {
-                "Namespace must contain only alphanumeric characters, underscores, and hyphens"
+        fun namespace(ns: String) =
+            apply {
+                require(ns.matches(Regex("^[a-zA-Z0-9_-]+$"))) {
+                    "Namespace must contain only alphanumeric characters, underscores, and hyphens"
+                }
+                this.namespace = ns
             }
-            this.namespace = ns
-        }
 
         /**
          * Set custom master key alias.
          * Default: "secure_store_master_key"
          */
-        fun masterKeyAlias(alias: String) = apply {
-            require(alias.isNotBlank()) { "Master key alias cannot be blank" }
-            this.masterKeyAlias = alias
-        }
+        fun masterKeyAlias(alias: String) =
+            apply {
+                require(alias.isNotBlank()) { "Master key alias cannot be blank" }
+                this.masterKeyAlias = alias
+            }
 
         /**
          * Set coroutine dispatcher for IO operations.
@@ -255,7 +263,9 @@ class SecureStoreConfig private constructor(
 
         /**
          * Enable secure memory wiping.
-         * When enabled, byte arrays containing sensitive data are zeroed after use.
+         * When enabled, the byte arrays the store creates while encrypting and decrypting values are
+         * zeroed after use. Arrays and strings that belong to the caller are never changed: the payload
+         * passed to [SecureStorage.saveBlob] and whatever a read returns are the caller's to wipe.
          * May have slight performance impact.
          * Default: false
          */
@@ -288,43 +298,45 @@ class SecureStoreConfig private constructor(
          * Build the configuration.
          */
         @Suppress("DEPRECATION")
-        fun build(): SecureStoreConfig = SecureStoreConfig(
-            encryption = encryption,
-            keyProtection = keyProtection,
-            storageMode = storageMode,
-            encryptKeys = encryptKeys,
-            encryptFileNames = encryptFileNames,
-            useAssociatedData = useAssociatedData,
-            decryptionFailurePolicy = decryptionFailurePolicy,
-            namespace = namespace,
-            masterKeyAlias = masterKeyAlias,
-            ioDispatcher = ioDispatcher,
-            secureMemory = secureMemory,
-            enableKeyRotation = enableKeyRotation,
-            keysetLossPolicy = keysetLossPolicy,
-            onKeysetReset = onKeysetReset,
-        )
+        fun build(): SecureStoreConfig =
+            SecureStoreConfig(
+                encryption = encryption,
+                keyProtection = keyProtection,
+                storageMode = storageMode,
+                encryptKeys = encryptKeys,
+                encryptFileNames = encryptFileNames,
+                useAssociatedData = useAssociatedData,
+                decryptionFailurePolicy = decryptionFailurePolicy,
+                namespace = namespace,
+                masterKeyAlias = masterKeyAlias,
+                ioDispatcher = ioDispatcher,
+                secureMemory = secureMemory,
+                enableKeyRotation = enableKeyRotation,
+                keysetLossPolicy = keysetLossPolicy,
+                onKeysetReset = onKeysetReset,
+            )
     }
 
     /**
      * Create a new builder pre-populated with this config's values.
      */
     @Suppress("DEPRECATION")
-    fun toBuilder(): Builder = Builder()
-        .encryption(encryption)
-        .keyProtection(keyProtection)
-        .storageMode(storageMode)
-        .encryptKeys(encryptKeys)
-        .encryptFileNames(encryptFileNames)
-        .useAssociatedData(useAssociatedData)
-        .decryptionFailurePolicy(decryptionFailurePolicy)
-        .namespace(namespace)
-        .masterKeyAlias(masterKeyAlias)
-        .ioDispatcher(ioDispatcher)
-        .secureMemory(secureMemory)
-        .enableKeyRotation(enableKeyRotation)
-        .keysetLossPolicy(keysetLossPolicy)
-        .onKeysetReset(onKeysetReset)
+    fun toBuilder(): Builder =
+        Builder()
+            .encryption(encryption)
+            .keyProtection(keyProtection)
+            .storageMode(storageMode)
+            .encryptKeys(encryptKeys)
+            .encryptFileNames(encryptFileNames)
+            .useAssociatedData(useAssociatedData)
+            .decryptionFailurePolicy(decryptionFailurePolicy)
+            .namespace(namespace)
+            .masterKeyAlias(masterKeyAlias)
+            .ioDispatcher(ioDispatcher)
+            .secureMemory(secureMemory)
+            .enableKeyRotation(enableKeyRotation)
+            .keysetLossPolicy(keysetLossPolicy)
+            .onKeysetReset(onKeysetReset)
 
     companion object {
         private const val KEY_ROTATION_DEPRECATION =
@@ -346,36 +358,38 @@ class SecureStoreConfig private constructor(
          * - Master key required to be in secure hardware
          * - Encrypted keys and file names
          * - Secure memory wiping
-         * - Corrupted entries are deleted
+         * - Entries that cannot be decrypted are deleted
          */
-        val HIGH_SECURITY: SecureStoreConfig = Builder()
-            .namespace("high_security")
-            .encryption(EncryptionAlgorithm.AES_256_GCM)
-            .keyProtection(KeyProtection.HARDWARE_REQUIRED)
-            .encryptKeys(true)
-            .encryptFileNames(true)
-            .useAssociatedData(true)
-            .secureMemory(true)
-            .decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)
-            .build()
+        val HIGH_SECURITY: SecureStoreConfig =
+            Builder()
+                .namespace("high_security")
+                .encryption(EncryptionAlgorithm.AES_256_GCM)
+                .keyProtection(KeyProtection.HARDWARE_REQUIRED)
+                .encryptKeys(true)
+                .encryptFileNames(true)
+                .useAssociatedData(true)
+                .secureMemory(true)
+                .decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)
+                .build()
 
         /**
          * Performance-optimized configuration.
          * - Namespace "default", like [DEFAULT]. The two store values differently (see
-         *   [useAssociatedData]), so to use both, give one of them its own namespace with [toBuilder]
+         *   [useAssociatedData]), so they cannot both be used as they are in one process: give one of
+         *   them its own namespace with [toBuilder]
          * - ChaCha20-Poly1305 (faster on devices without AES-NI)
          * - No hardware requirement
          * - No metadata encryption
          * - No secure memory wiping
          */
-        val PERFORMANCE: SecureStoreConfig = Builder()
-            .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
-            .keyProtection(KeyProtection.SOFTWARE)
-            .encryptKeys(false)
-            .encryptFileNames(false)
-            .useAssociatedData(false)
-            .secureMemory(false)
-            .build()
+        val PERFORMANCE: SecureStoreConfig =
+            Builder()
+                .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
+                .keyProtection(KeyProtection.SOFTWARE)
+                .encryptKeys(false)
+                .encryptFileNames(false)
+                .useAssociatedData(false)
+                .secureMemory(false)
+                .build()
     }
 }
-
