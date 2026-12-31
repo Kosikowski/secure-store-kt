@@ -128,6 +128,20 @@ src/androidTest/kotlin/com/kosikowski/securestore/
 The key protection tests check where Android Keystore actually keeps the master key, so they pass both
 on devices with secure hardware and on emulators that keep keys in software.
 
+## Test Scripts
+
+| Script | What it checks | Needs | Result |
+|--------|----------------|-------|--------|
+| [`scripts/r8-consumer-check.sh`](../scripts/r8-consumer-check.sh) | The library works in an app shrunk by R8 with only the rules the library ships. Builds the [`r8-consumer`](../r8-consumer/README.md) app, installs it, starts its self-check and removes it again | `adb`, one device or emulator (API 24+), `ANDROID_SERIAL` when several are connected | `RESULT PASS` or `RESULT FAIL` with the stack trace on standard output; exit status 0, 1, or 2 when no result appeared |
+
+```bash
+ANDROID_SERIAL=emulator-5554 ./scripts/r8-consumer-check.sh
+```
+
+`./gradlew build` builds the shrunk APK too, which catches a class R8 cannot find, but only the script
+shows that the shrunk app works. CI runs it after the instrumented tests. Run it after changing
+`consumer-rules.pro` or the Tink version.
+
 ## Test Reports
 
 After running tests, view the HTML reports:

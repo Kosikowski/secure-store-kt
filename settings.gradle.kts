@@ -15,3 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SecureStore"
+
+// An app that uses the library and is shrunk by R8 with nothing but the rules the library ships.
+// See r8-consumer/README.md.
+include(":r8-consumer")

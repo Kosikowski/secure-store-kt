@@ -104,10 +104,14 @@ secure-store-kt/
 │   │   ├── SecureStoreConfig.kt      # Configuration, presets and policies
 │   │   ├── SecureStoreException.kt   # Exception hierarchy
 │   │   ├── KeysetLoss.kt             # Lost-keyset detection
+│   │   ├── BlobFileName.kt           # Which blob names are plain file names
+│   │   ├── ValueWriteFailure.kt      # Which exception a failed write throws
 │   │   ├── KeysetStorageContext.kt   # Keeps keysets next to device-protected data
 │   │   └── NameCipher.kt             # Deterministic key and file name encryption
 │   ├── test/kotlin/com/kosikowski/securestore/          # Unit tests
 │   └── androidTest/kotlin/com/kosikowski/securestore/   # Instrumented tests
+├── r8-consumer/                       # App shrunk by R8 with only the library's rules (not published)
+├── scripts/                           # Git hook installers and r8-consumer-check.sh
 ├── build.gradle.kts                   # Build configuration
 ├── README.md                          # Documentation
 └── docs/                              # Guides, including this file

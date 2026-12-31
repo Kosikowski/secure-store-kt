@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - kotlinx-coroutines and kotlinx-serialization are `api` dependencies: `CoroutineDispatcher` and `KSerializer` are part of the public API. The unused `androidx.core:core-ktx` dependency is gone
 - Tink is updated from 1.12.0 to 1.24.0. It depends on `androidx.annotation:annotation-jvm` 1.8.2; an app that still resolves `androidx.annotation:annotation` to an old version that holds the classes itself (such as 1.2.0) gets duplicate classes and has to raise it
 - Built with Kotlin 2.0.21 (was 1.9.22), Android Gradle Plugin 8.7.3 and compileSdk 35, against kotlinx-coroutines 1.9.0 and kotlinx-serialization 1.7.3. Apps need Kotlin 1.9 or later, as before
-- The consumer R8 rules no longer keep all of Tink, which stopped apps from shrinking it. Tink ships the one rule it needs
+- The consumer R8 rules no longer keep all of Tink, which stopped apps from shrinking it. Tink ships the one rule it needs. The new `r8-consumer` app and `scripts/r8-consumer-check.sh` run the library in an app shrunk by R8
 
 ### Fixed
 
