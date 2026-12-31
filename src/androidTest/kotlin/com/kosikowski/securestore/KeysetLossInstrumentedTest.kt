@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class KeysetLossInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "keyset_loss_${System.nanoTime()}"
     private val resets: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
@@ -93,7 +92,10 @@ class KeysetLossInstrumentedTest {
             keyStore().deleteEntry(masterKeyAlias)
 
             val storage =
-                SecureStorageImpl(context, config(KeysetLossPolicy.THROW, decryptionFailurePolicy = DecryptionFailurePolicy.RETURN_NULL))
+                SecureStorageImpl(
+                    context,
+                    config(KeysetLossPolicy.THROW, decryptionFailurePolicy = DecryptionFailurePolicy.RETURN_NULL),
+                )
 
             assertKeysetLost { storage.getString(KEY) }
             assertKeysetLost { storage.putString(KEY, NEW_VALUE) }
@@ -158,7 +160,10 @@ class KeysetLossInstrumentedTest {
             val storage = SecureStorageImpl(context, config(KeysetLossPolicy.RESET))
 
             withUnreadableBlobDirectory {
-                val thrown = assertThrows(SecureStoreException.InitializationException::class.java) { runBlocking { storage.getString(KEY) } }
+                val thrown =
+                    assertThrows(
+                        SecureStoreException.InitializationException::class.java,
+                    ) { runBlocking { storage.getString(KEY) } }
                 assertTrue("the lost keyset is attached", thrown.suppressed.single() is InvalidKeyException)
                 assertTrue(resets.isEmpty())
             }
@@ -206,7 +211,11 @@ class KeysetLossInstrumentedTest {
             .commit()
     }
 
-    private val prefsKeysetFile get() = File(context.createDeviceProtectedStorageContext().dataDir, "shared_prefs/secure_storage_prefs_key_$namespace.xml")
+    private val prefsKeysetFile get() =
+        File(
+            context.createDeviceProtectedStorageContext().dataDir,
+            "shared_prefs/secure_storage_prefs_key_$namespace.xml",
+        )
 
     private inline fun withUnreadableBlobDirectory(block: () -> Unit) {
         val blobDirectory = File(context.createDeviceProtectedStorageContext().filesDir, "secure_blobs_$namespace")

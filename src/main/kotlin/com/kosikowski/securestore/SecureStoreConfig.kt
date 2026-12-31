@@ -1,7 +1,7 @@
 package com.kosikowski.securestore
 
-import com.google.crypto.tink.proto.KeyTemplate
 import com.google.crypto.tink.aead.AeadKeyTemplates
+import com.google.crypto.tink.proto.KeyTemplate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -165,7 +165,6 @@ class SecureStoreConfig private constructor(
     val keysetLossPolicy: KeysetLossPolicy,
     val onKeysetReset: (cause: Throwable) -> Unit,
 ) {
-
     /**
      * Builder for [SecureStoreConfig].
      */
@@ -226,9 +225,10 @@ class SecureStoreConfig private constructor(
          * Set policy for decryption failures.
          * Default: RETURN_NULL
          */
-        fun decryptionFailurePolicy(policy: DecryptionFailurePolicy) = apply {
-            this.decryptionFailurePolicy = policy
-        }
+        fun decryptionFailurePolicy(policy: DecryptionFailurePolicy) =
+            apply {
+                this.decryptionFailurePolicy = policy
+            }
 
         /**
          * Set namespace for isolated storage instances.
@@ -237,21 +237,23 @@ class SecureStoreConfig private constructor(
          * [useAssociatedData]; [SecureStorageImpl] rejects a store that does not.
          * Default: "default"
          */
-        fun namespace(ns: String) = apply {
-            require(ns.matches(Regex("^[a-zA-Z0-9_-]+$"))) {
-                "Namespace must contain only alphanumeric characters, underscores, and hyphens"
+        fun namespace(ns: String) =
+            apply {
+                require(ns.matches(Regex("^[a-zA-Z0-9_-]+$"))) {
+                    "Namespace must contain only alphanumeric characters, underscores, and hyphens"
+                }
+                this.namespace = ns
             }
-            this.namespace = ns
-        }
 
         /**
          * Set custom master key alias.
          * Default: "secure_store_master_key"
          */
-        fun masterKeyAlias(alias: String) = apply {
-            require(alias.isNotBlank()) { "Master key alias cannot be blank" }
-            this.masterKeyAlias = alias
-        }
+        fun masterKeyAlias(alias: String) =
+            apply {
+                require(alias.isNotBlank()) { "Master key alias cannot be blank" }
+                this.masterKeyAlias = alias
+            }
 
         /**
          * Set coroutine dispatcher for IO operations.
@@ -296,43 +298,45 @@ class SecureStoreConfig private constructor(
          * Build the configuration.
          */
         @Suppress("DEPRECATION")
-        fun build(): SecureStoreConfig = SecureStoreConfig(
-            encryption = encryption,
-            keyProtection = keyProtection,
-            storageMode = storageMode,
-            encryptKeys = encryptKeys,
-            encryptFileNames = encryptFileNames,
-            useAssociatedData = useAssociatedData,
-            decryptionFailurePolicy = decryptionFailurePolicy,
-            namespace = namespace,
-            masterKeyAlias = masterKeyAlias,
-            ioDispatcher = ioDispatcher,
-            secureMemory = secureMemory,
-            enableKeyRotation = enableKeyRotation,
-            keysetLossPolicy = keysetLossPolicy,
-            onKeysetReset = onKeysetReset,
-        )
+        fun build(): SecureStoreConfig =
+            SecureStoreConfig(
+                encryption = encryption,
+                keyProtection = keyProtection,
+                storageMode = storageMode,
+                encryptKeys = encryptKeys,
+                encryptFileNames = encryptFileNames,
+                useAssociatedData = useAssociatedData,
+                decryptionFailurePolicy = decryptionFailurePolicy,
+                namespace = namespace,
+                masterKeyAlias = masterKeyAlias,
+                ioDispatcher = ioDispatcher,
+                secureMemory = secureMemory,
+                enableKeyRotation = enableKeyRotation,
+                keysetLossPolicy = keysetLossPolicy,
+                onKeysetReset = onKeysetReset,
+            )
     }
 
     /**
      * Create a new builder pre-populated with this config's values.
      */
     @Suppress("DEPRECATION")
-    fun toBuilder(): Builder = Builder()
-        .encryption(encryption)
-        .keyProtection(keyProtection)
-        .storageMode(storageMode)
-        .encryptKeys(encryptKeys)
-        .encryptFileNames(encryptFileNames)
-        .useAssociatedData(useAssociatedData)
-        .decryptionFailurePolicy(decryptionFailurePolicy)
-        .namespace(namespace)
-        .masterKeyAlias(masterKeyAlias)
-        .ioDispatcher(ioDispatcher)
-        .secureMemory(secureMemory)
-        .enableKeyRotation(enableKeyRotation)
-        .keysetLossPolicy(keysetLossPolicy)
-        .onKeysetReset(onKeysetReset)
+    fun toBuilder(): Builder =
+        Builder()
+            .encryption(encryption)
+            .keyProtection(keyProtection)
+            .storageMode(storageMode)
+            .encryptKeys(encryptKeys)
+            .encryptFileNames(encryptFileNames)
+            .useAssociatedData(useAssociatedData)
+            .decryptionFailurePolicy(decryptionFailurePolicy)
+            .namespace(namespace)
+            .masterKeyAlias(masterKeyAlias)
+            .ioDispatcher(ioDispatcher)
+            .secureMemory(secureMemory)
+            .enableKeyRotation(enableKeyRotation)
+            .keysetLossPolicy(keysetLossPolicy)
+            .onKeysetReset(onKeysetReset)
 
     companion object {
         private const val KEY_ROTATION_DEPRECATION =
@@ -356,16 +360,17 @@ class SecureStoreConfig private constructor(
          * - Secure memory wiping
          * - Entries that cannot be decrypted are deleted
          */
-        val HIGH_SECURITY: SecureStoreConfig = Builder()
-            .namespace("high_security")
-            .encryption(EncryptionAlgorithm.AES_256_GCM)
-            .keyProtection(KeyProtection.HARDWARE_REQUIRED)
-            .encryptKeys(true)
-            .encryptFileNames(true)
-            .useAssociatedData(true)
-            .secureMemory(true)
-            .decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)
-            .build()
+        val HIGH_SECURITY: SecureStoreConfig =
+            Builder()
+                .namespace("high_security")
+                .encryption(EncryptionAlgorithm.AES_256_GCM)
+                .keyProtection(KeyProtection.HARDWARE_REQUIRED)
+                .encryptKeys(true)
+                .encryptFileNames(true)
+                .useAssociatedData(true)
+                .secureMemory(true)
+                .decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)
+                .build()
 
         /**
          * Performance-optimized configuration.
@@ -377,14 +382,14 @@ class SecureStoreConfig private constructor(
          * - No metadata encryption
          * - No secure memory wiping
          */
-        val PERFORMANCE: SecureStoreConfig = Builder()
-            .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
-            .keyProtection(KeyProtection.SOFTWARE)
-            .encryptKeys(false)
-            .encryptFileNames(false)
-            .useAssociatedData(false)
-            .secureMemory(false)
-            .build()
+        val PERFORMANCE: SecureStoreConfig =
+            Builder()
+                .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
+                .keyProtection(KeyProtection.SOFTWARE)
+                .encryptKeys(false)
+                .encryptFileNames(false)
+                .useAssociatedData(false)
+                .secureMemory(false)
+                .build()
     }
 }
-

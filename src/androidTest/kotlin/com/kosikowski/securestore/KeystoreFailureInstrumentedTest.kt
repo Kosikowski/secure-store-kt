@@ -33,7 +33,6 @@ import java.security.ProviderException
  */
 @RunWith(AndroidJUnit4::class)
 class KeystoreFailureInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "keystore_failure_${System.nanoTime()}"
@@ -58,7 +57,10 @@ class KeystoreFailureInstrumentedTest {
             blob.writeBytes(fileAead.encrypt(CONTENT, BLOB.toByteArray()))
             val keysetsBefore = storedKeysets()
 
-            for (failure in listOf(GeneralSecurityException("Keystore unavailable"), ProviderException("Keystore crashed"))) {
+            for (failure in listOf(
+                GeneralSecurityException("Keystore unavailable"),
+                ProviderException("Keystore crashed"),
+            )) {
                 val storage = SecureStorageImpl(context, config(), masterKeyProvider = { throw failure })
 
                 for (operation in operationsOf(storage)) {
@@ -104,7 +106,10 @@ class KeystoreFailureInstrumentedTest {
                 } catch (_: SecureStoreException.InitializationException) {
                 }
             }
-            assertFalse("a value was stored without the keysets being checked", valuesFile().exists() && valuesFile().readText().contains(KEY))
+            assertFalse(
+                "a value was stored without the keysets being checked",
+                valuesFile().exists() && valuesFile().readText().contains(KEY),
+            )
 
             keystoreWorks = true
             storage.putString(KEY, VALUE)
@@ -123,7 +128,11 @@ class KeystoreFailureInstrumentedTest {
             }
             val keysetsBefore = storedKeysets()
             AeadConfig.register()
-            val anotherKey = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get()).getPrimitive(RegistryConfiguration.get(), Aead::class.java)
+            val anotherKey =
+                KeysetHandle.generateNew(
+                    PredefinedAeadParameters.AES256_GCM,
+                    RegistryConfiguration.get(),
+                ).getPrimitive(RegistryConfiguration.get(), Aead::class.java)
 
             // An encrypted keyset the master key fails to decrypt is not a cleartext keyset: it must not be rewritten.
             val storage = SecureStorageImpl(context, config(), masterKeyProvider = { anotherKey })
@@ -180,7 +189,10 @@ class KeystoreFailureInstrumentedTest {
         )
 
     /** Without a master key URI Tink writes the keyset in cleartext, as it does when the Keystore fails. */
-    private fun createCleartextKeyset(keysetKey: String, keysetFile: String): Aead {
+    private fun createCleartextKeyset(
+        keysetKey: String,
+        keysetFile: String,
+    ): Aead {
         AeadConfig.register()
         return AndroidKeysetManager.Builder()
             .withSharedPref(KeysetStorageContext(deviceProtectedContext), keysetKey, keysetFile)

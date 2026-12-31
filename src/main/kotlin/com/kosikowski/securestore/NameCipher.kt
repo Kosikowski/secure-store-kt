@@ -19,11 +19,16 @@ internal class NameCipher(
 
     fun decryptFileName(storedFileName: String): String = decrypt(storedFileName, FILE_NAMES)
 
-    private fun encrypt(name: String, names: ByteArray): String =
+    private fun encrypt(
+        name: String,
+        names: ByteArray,
+    ): String =
         Base64.encodeToString(daead.encryptDeterministically(name.toByteArray(Charsets.UTF_8), names), BASE64_FLAGS)
 
-    private fun decrypt(storedName: String, names: ByteArray): String =
-        String(daead.decryptDeterministically(Base64.decode(storedName, BASE64_FLAGS), names), Charsets.UTF_8)
+    private fun decrypt(
+        storedName: String,
+        names: ByteArray,
+    ): String = String(daead.decryptDeterministically(Base64.decode(storedName, BASE64_FLAGS), names), Charsets.UTF_8)
 
     private companion object {
         const val BASE64_FLAGS = Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING

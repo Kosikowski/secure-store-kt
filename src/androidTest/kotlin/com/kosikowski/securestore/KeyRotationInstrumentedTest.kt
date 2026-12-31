@@ -17,7 +17,6 @@ import java.security.KeyStore
 
 @RunWith(AndroidJUnit4::class)
 class KeyRotationInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "key_rotation_${System.nanoTime()}"
@@ -31,7 +30,9 @@ class KeyRotationInstrumentedTest {
     fun tearDown() =
         runBlocking {
             SecureStorageImpl(context, config).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -58,14 +59,22 @@ class KeyRotationInstrumentedTest {
 
     private fun prefsKeyset() =
         AndroidKeysetManager.Builder()
-            .withSharedPref(KeysetStorageContext(deviceProtectedContext), "secure_storage_prefs_keyset_pref_$namespace", "secure_storage_prefs_key_$namespace")
+            .withSharedPref(
+                KeysetStorageContext(deviceProtectedContext),
+                "secure_storage_prefs_keyset_pref_$namespace",
+                "secure_storage_prefs_key_$namespace",
+            )
             .withMasterKeyUri("android-keystore://secure_store_master_key_$namespace")
             .build()
             .keysetHandle
 
     /** Tink prefixes ciphertext with a version byte and the id of the key that produced it. */
     private fun storedValueKeyId(): Int {
-        val stored = deviceProtectedContext.getSharedPreferences("secure_storage_prefs_$namespace", Context.MODE_PRIVATE).getString(KEY, null)
+        val stored =
+            deviceProtectedContext.getSharedPreferences(
+                "secure_storage_prefs_$namespace",
+                Context.MODE_PRIVATE,
+            ).getString(KEY, null)
         return ByteBuffer.wrap(Base64.decode(stored, Base64.DEFAULT), 1, 4).int
     }
 

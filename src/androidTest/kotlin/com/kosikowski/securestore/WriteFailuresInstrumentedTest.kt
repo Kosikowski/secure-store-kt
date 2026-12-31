@@ -20,7 +20,6 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class WriteFailuresInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "write_failures_${System.nanoTime()}"
     private val sharedPreferencesDirectory = File(context.createDeviceProtectedStorageContext().dataDir, "shared_prefs")
@@ -35,7 +34,9 @@ class WriteFailuresInstrumentedTest {
         runBlocking {
             sharedPreferencesDirectory.setWritable(true, true)
             SecureStorageImpl(context, config).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -80,7 +81,13 @@ class WriteFailuresInstrumentedTest {
         assertTrue(sharedPreferencesDirectory.setWritable(false, false))
         try {
             // createNewFile returns false or throws for a read-only directory, depending on the Android version.
-            val created = runCatching { File(sharedPreferencesDirectory, "probe_$namespace").createNewFile() }.getOrDefault(false)
+            val created =
+                runCatching {
+                    File(
+                        sharedPreferencesDirectory,
+                        "probe_$namespace",
+                    ).createNewFile()
+                }.getOrDefault(false)
             assertFalse("the directory must not be writable for this test", created)
             block()
         } finally {

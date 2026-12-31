@@ -20,6 +20,11 @@ private const val MAX_CAUSE_DEPTH = 10
  */
 internal fun Throwable.isLostKeyset(masterKeyExists: () -> Boolean): Boolean {
     val chain = generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
-    if (chain.any { it is AEADBadTagException || it is InvalidProtocolBufferException || it is CharConversionException }) return true
+    if (chain.any {
+            it is AEADBadTagException || it is InvalidProtocolBufferException || it is CharConversionException
+        }
+    ) {
+        return true
+    }
     return chain.any { it is InvalidKeyException } && !masterKeyExists()
 }

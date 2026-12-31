@@ -21,7 +21,6 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class BlobNamesAndFailuresInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "blob_names_${System.nanoTime()}"
@@ -52,7 +51,16 @@ class BlobNamesAndFailuresInstrumentedTest {
             victim.writeBytes(VICTIM_CONTENT)
             val filesBefore = filesOutsideTheBlobDirectory()
 
-            for (name in listOf("", ".", "..", "../${victim.name}", "sub/blob", victim.absolutePath, "blob/", "a\u0000b")) {
+            for (name in listOf(
+                "",
+                ".",
+                "..",
+                "../${victim.name}",
+                "sub/blob",
+                victim.absolutePath,
+                "blob/",
+                "a\u0000b",
+            )) {
                 assertRejected(name) { storage.saveBlob(name, OTHER_CONTENT) }
                 assertRejected(name) { storage.readBlob(name) }
                 assertRejected(name) { storage.deleteBlob(name) }
@@ -60,7 +68,11 @@ class BlobNamesAndFailuresInstrumentedTest {
             }
 
             assertArrayEquals("a file outside the blob directory was changed", VICTIM_CONTENT, victim.readBytes())
-            assertEquals("a file was created or deleted outside the blob directory", filesBefore, filesOutsideTheBlobDirectory())
+            assertEquals(
+                "a file was created or deleted outside the blob directory",
+                filesBefore,
+                filesOutsideTheBlobDirectory(),
+            )
             assertTrue(blobDirectory.isDirectory)
             assertEquals(setOf(BLOB), storage.getAllBlobNames())
             assertArrayEquals(CONTENT, storage.readBlob(BLOB))
@@ -227,7 +239,9 @@ class BlobNamesAndFailuresInstrumentedTest {
             assertNull(SecureStorageImpl(context, config(DecryptionFailurePolicy.RETURN_NULL)).readBlob(BLOB))
             assertTrue("RETURN_NULL must keep the blob", blob.exists())
 
-            assertNull(SecureStorageImpl(context, config(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)).readBlob(BLOB))
+            assertNull(
+                SecureStorageImpl(context, config(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL)).readBlob(BLOB),
+            )
             assertFalse("DELETE_AND_RETURN_NULL must delete the blob", blob.exists())
         }
 
@@ -256,7 +270,10 @@ class BlobNamesAndFailuresInstrumentedTest {
             .map { it.path }
             .toSet()
 
-    private suspend fun assertRejected(name: String, block: suspend () -> Unit) {
+    private suspend fun assertRejected(
+        name: String,
+        block: suspend () -> Unit,
+    ) {
         try {
             block()
             fail("Expected '$name' to be rejected")

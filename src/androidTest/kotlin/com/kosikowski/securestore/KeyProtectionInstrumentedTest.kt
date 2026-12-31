@@ -21,7 +21,6 @@ import javax.crypto.SecretKeyFactory
 
 @RunWith(AndroidJUnit4::class)
 class KeyProtectionInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "key_protection_${System.nanoTime()}"
     private val masterKeyAlias = "secure_store_master_key_$namespace"
@@ -59,12 +58,28 @@ class KeyProtectionInstrumentedTest {
             } else {
                 assertTrue(result.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
                 // Every later operation fails the same way, also once the check is not repeated.
-                assertTrue(runCatching { storage.getString(KEY) }.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
-                assertTrue(runCatching { storage.saveBlob(KEY, byteArrayOf(1)) }.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
+                assertTrue(
+                    runCatching {
+                        storage.getString(
+                            KEY,
+                        )
+                    }.exceptionOrNull() is SecureStoreException.HardwareRequiredException,
+                )
+                assertTrue(
+                    runCatching {
+                        storage.saveBlob(KEY, byteArrayOf(1))
+                    }.exceptionOrNull() is SecureStoreException.HardwareRequiredException,
+                )
                 assertFalse(storage.getStoreInfo().isHardwareBacked)
                 // Another instance with the same requirement fails too; one without it works.
                 val again = SecureStorageImpl(context, config(KeyProtection.HARDWARE_REQUIRED))
-                assertTrue(runCatching { again.getString(KEY) }.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
+                assertTrue(
+                    runCatching {
+                        again.getString(
+                            KEY,
+                        )
+                    }.exceptionOrNull() is SecureStoreException.HardwareRequiredException,
+                )
                 SecureStorageImpl(context, config(KeyProtection.SOFTWARE)).putString(KEY, VALUE)
             }
         }
@@ -83,7 +98,11 @@ class KeyProtectionInstrumentedTest {
             } else {
                 assertTrue(result.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
                 assertEquals("files were written for a store that cannot be used", emptyList<String>(), storeFiles())
-                assertTrue(runCatching { storage.saveBlob(KEY, byteArrayOf(1)) }.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
+                assertTrue(
+                    runCatching {
+                        storage.saveBlob(KEY, byteArrayOf(1))
+                    }.exceptionOrNull() is SecureStoreException.HardwareRequiredException,
+                )
                 assertEquals(emptyList<String>(), storeFiles())
             }
         }
@@ -95,7 +114,8 @@ class KeyProtectionInstrumentedTest {
             software.putString(KEY, VALUE)
             val filesBefore = storeFiles().associateWith { File(it).readText() }
 
-            val result = runCatching { SecureStorageImpl(context, config(KeyProtection.HARDWARE_REQUIRED)).getString(KEY) }
+            val result =
+                runCatching { SecureStorageImpl(context, config(KeyProtection.HARDWARE_REQUIRED)).getString(KEY) }
 
             if (masterKeyInSecureHardware()) {
                 assertEquals(VALUE, result.getOrThrow())
@@ -121,7 +141,10 @@ class KeyProtectionInstrumentedTest {
             if (masterKeyInSecureHardware()) {
                 assertEquals(null, result.getOrThrow())
             } else {
-                assertTrue(result.exceptionOrNull().toString(), result.exceptionOrNull() is SecureStoreException.HardwareRequiredException)
+                assertTrue(
+                    result.exceptionOrNull().toString(),
+                    result.exceptionOrNull() is SecureStoreException.HardwareRequiredException,
+                )
             }
         }
 
@@ -135,9 +158,14 @@ class KeyProtectionInstrumentedTest {
 
     private fun masterKeyInSecureHardware(): Boolean {
         val key = keyStore().getKey(masterKeyAlias, null) as SecretKey
-        val keyInfo = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java) as KeyInfo
+        val keyInfo =
+            SecretKeyFactory.getInstance(
+                key.algorithm,
+                "AndroidKeyStore",
+            ).getKeySpec(key, KeyInfo::class.java) as KeyInfo
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            keyInfo.securityLevel != KeyProperties.SECURITY_LEVEL_SOFTWARE && keyInfo.securityLevel != KeyProperties.SECURITY_LEVEL_UNKNOWN
+            keyInfo.securityLevel != KeyProperties.SECURITY_LEVEL_SOFTWARE &&
+                keyInfo.securityLevel != KeyProperties.SECURITY_LEVEL_UNKNOWN
         } else {
             @Suppress("DEPRECATION")
             keyInfo.isInsideSecureHardware

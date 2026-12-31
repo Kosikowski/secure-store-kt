@@ -27,7 +27,6 @@ import kotlin.concurrent.thread
  * of an app class; and the library's exception and configuration types.
  */
 class SelfCheckActivity : Activity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Once per process: Android may create the activity again (a configuration change is enough), and
@@ -56,7 +55,10 @@ class SelfCheckActivity : Activity() {
                 try {
                     checkStore(context, storage, config)
                 } catch (e: Throwable) {
-                    throw IllegalStateException("Failed with ${algorithm.name}, encrypted names: ${config.encryptKeys}", e)
+                    throw IllegalStateException(
+                        "Failed with ${algorithm.name}, encrypted names: ${config.encryptKeys}",
+                        e,
+                    )
                 } finally {
                     storage.reset()
                 }
@@ -64,7 +66,11 @@ class SelfCheckActivity : Activity() {
         }
     }
 
-    private suspend fun checkStore(context: Context, storage: SecureStorage, config: SecureStoreConfig) {
+    private suspend fun checkStore(
+        context: Context,
+        storage: SecureStorage,
+        config: SecureStoreConfig,
+    ) {
         val credentials = Credentials(user = "anna", pin = 1234, roles = listOf("admin", "user"))
         val blob = ByteArray(4096) { it.toByte() }
 
@@ -87,7 +93,9 @@ class SelfCheckActivity : Activity() {
         expect(afterRotation.getString(KEY) == VALUE) { "value written before the rotation" }
         expect(afterRotation.getString(OTHER_KEY) == VALUE) { "value written after the rotation" }
         expect(afterRotation.readBlob(BLOB).contentEquals(blob)) {
-            "blob after the rotation: ${describe(afterRotation.readBlob(BLOB))}, blobs: ${afterRotation.getAllBlobNames()}"
+            "blob after the rotation: ${describe(
+                afterRotation.readBlob(BLOB),
+            )}, blobs: ${afterRotation.getAllBlobNames()}"
         }
 
         // The library's own types, by name: exceptions thrown and caught across the shrunk boundary.
@@ -111,20 +119,27 @@ class SelfCheckActivity : Activity() {
         expect(afterRotation.getAllKeys().isEmpty() && afterRotation.getAllBlobNames().isEmpty()) { "clearAll" }
     }
 
-    private fun config(namespace: String, algorithm: EncryptionAlgorithm, encryptNames: Boolean) =
-        SecureStoreConfig.Builder()
-            .namespace(namespace)
-            .encryption(algorithm)
-            .encryptKeys(encryptNames)
-            .encryptFileNames(encryptNames)
-            .secureMemory(encryptNames)
-            .ioDispatcher(Dispatchers.IO)
-            .decryptionFailurePolicy(DecryptionFailurePolicy.THROW_EXCEPTION)
-            .build()
+    private fun config(
+        namespace: String,
+        algorithm: EncryptionAlgorithm,
+        encryptNames: Boolean,
+    ) = SecureStoreConfig.Builder()
+        .namespace(namespace)
+        .encryption(algorithm)
+        .encryptKeys(encryptNames)
+        .encryptFileNames(encryptNames)
+        .secureMemory(encryptNames)
+        .ioDispatcher(Dispatchers.IO)
+        .decryptionFailurePolicy(DecryptionFailurePolicy.THROW_EXCEPTION)
+        .build()
 
-    private fun describe(bytes: ByteArray?): String = bytes?.let { "${it.size} bytes, starting ${it.take(8)}" } ?: "null"
+    private fun describe(bytes: ByteArray?): String =
+        bytes?.let { "${it.size} bytes, starting ${it.take(8)}" } ?: "null"
 
-    private inline fun expect(condition: Boolean, what: () -> String) {
+    private inline fun expect(
+        condition: Boolean,
+        what: () -> String,
+    ) {
         if (!condition) error("Unexpected result: ${what()}")
     }
 

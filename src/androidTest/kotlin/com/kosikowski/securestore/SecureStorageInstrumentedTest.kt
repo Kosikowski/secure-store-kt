@@ -30,7 +30,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SecureStorageInstrumentedTest {
-
     private lateinit var secureStorage: SecureStorage
 
     @Before
@@ -491,12 +490,14 @@ class SecureStorageInstrumentedTest {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
-            val config1 = SecureStoreConfig.Builder()
-                .namespace("namespace1")
-                .build()
-            val config2 = SecureStoreConfig.Builder()
-                .namespace("namespace2")
-                .build()
+            val config1 =
+                SecureStoreConfig.Builder()
+                    .namespace("namespace1")
+                    .build()
+            val config2 =
+                SecureStoreConfig.Builder()
+                    .namespace("namespace2")
+                    .build()
 
             val storage1 = SecureStorageImpl(context, config1)
             val storage2 = SecureStorageImpl(context, config2)
@@ -525,10 +526,11 @@ class SecureStorageInstrumentedTest {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
-            val config = SecureStoreConfig.Builder()
-                .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
-                .namespace("chacha_test")
-                .build()
+            val config =
+                SecureStoreConfig.Builder()
+                    .encryption(EncryptionAlgorithm.CHACHA20_POLY1305)
+                    .namespace("chacha_test")
+                    .build()
 
             val storage = SecureStorageImpl(context, config)
 
@@ -548,10 +550,11 @@ class SecureStorageInstrumentedTest {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
-            val config = SecureStoreConfig.Builder()
-                .useAssociatedData(true)
-                .namespace("aad_test")
-                .build()
+            val config =
+                SecureStoreConfig.Builder()
+                    .useAssociatedData(true)
+                    .namespace("aad_test")
+                    .build()
 
             val storage = SecureStorageImpl(context, config)
 
@@ -584,15 +587,17 @@ class SecureStorageInstrumentedTest {
 
     @Test
     fun configBuilder_toBuilder_preservesValues() {
-        val original = SecureStoreConfig.Builder()
-            .encryption(EncryptionAlgorithm.AES_128_GCM)
-            .namespace("test")
-            .encryptKeys(true)
-            .build()
+        val original =
+            SecureStoreConfig.Builder()
+                .encryption(EncryptionAlgorithm.AES_128_GCM)
+                .namespace("test")
+                .encryptKeys(true)
+                .build()
 
-        val copy = original.toBuilder()
-            .encryptFileNames(true)
-            .build()
+        val copy =
+            original.toBuilder()
+                .encryptFileNames(true)
+                .build()
 
         // Original values preserved
         assertEquals(EncryptionAlgorithm.AES_128_GCM, copy.encryption)
@@ -617,4 +622,3 @@ class SecureStorageInstrumentedTest {
         val token: String,
     )
 }
-

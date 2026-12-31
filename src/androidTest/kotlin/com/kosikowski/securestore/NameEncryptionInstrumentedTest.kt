@@ -24,7 +24,6 @@ import java.security.KeyStore
 
 @RunWith(AndroidJUnit4::class)
 class NameEncryptionInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "name_encryption_${System.nanoTime()}"
@@ -36,7 +35,11 @@ class NameEncryptionInstrumentedTest {
             .decryptionFailurePolicy(DecryptionFailurePolicy.THROW_EXCEPTION)
             .build()
 
-    private val values get() = deviceProtectedContext.getSharedPreferences("secure_storage_prefs_$namespace", Context.MODE_PRIVATE)
+    private val values get() =
+        deviceProtectedContext.getSharedPreferences(
+            "secure_storage_prefs_$namespace",
+            Context.MODE_PRIVATE,
+        )
     private val legacyKeyset = "secure_storage_metadata_key_$namespace"
     private val blobDirectory get() = File(deviceProtectedContext.filesDir, "secure_blobs_$namespace")
 
@@ -44,7 +47,9 @@ class NameEncryptionInstrumentedTest {
     fun tearDown() =
         runBlocking {
             SecureStorageImpl(context, config).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -109,14 +114,21 @@ class NameEncryptionInstrumentedTest {
             AeadConfig.register()
             val legacyNames =
                 AndroidKeysetManager.Builder()
-                    .withSharedPref(KeysetStorageContext(deviceProtectedContext), "secure_storage_metadata_keyset_pref_$namespace", legacyKeyset)
+                    .withSharedPref(
+                        KeysetStorageContext(deviceProtectedContext),
+                        "secure_storage_metadata_keyset_pref_$namespace",
+                        legacyKeyset,
+                    )
                     .withKeyTemplate(AeadKeyTemplates.AES256_GCM)
                     .withMasterKeyUri("android-keystore://secure_store_master_key_$namespace")
                     .build()
                     .keysetHandle
                     .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
             val legacyKey = legacyNames.encryptName(KEY)
-            values.edit().putString(legacyKey, "unreadable").putString(PLAIN_KEY, "written without key encryption").commit()
+            values.edit().putString(
+                legacyKey,
+                "unreadable",
+            ).putString(PLAIN_KEY, "written without key encryption").commit()
             blobDirectory.mkdirs()
             File(blobDirectory, legacyNames.encryptName(BLOB)).writeBytes(BLOB_CONTENT)
 

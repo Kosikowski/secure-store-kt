@@ -23,17 +23,21 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class DecryptionFailurePolicyInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "decryption_policy_${System.nanoTime()}"
     private val values get() =
-        context.createDeviceProtectedStorageContext().getSharedPreferences("secure_storage_prefs_$namespace", Context.MODE_PRIVATE)
+        context.createDeviceProtectedStorageContext().getSharedPreferences(
+            "secure_storage_prefs_$namespace",
+            Context.MODE_PRIVATE,
+        )
 
     @After
     fun tearDown() =
         runBlocking {
             store(DecryptionFailurePolicy.RETURN_NULL).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -44,14 +48,19 @@ class DecryptionFailurePolicyInstrumentedTest {
 
             // What an app update does when it adds a required property to the stored class.
             assertNull(store(DecryptionFailurePolicy.RETURN_NULL).getObject(KEY, NewCredentials.serializer()))
-            assertNull(store(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).getObject(KEY, NewCredentials.serializer()))
+            assertNull(
+                store(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).getObject(KEY, NewCredentials.serializer()),
+            )
             try {
                 store(DecryptionFailurePolicy.THROW_EXCEPTION).getObject(KEY, NewCredentials.serializer())
                 fail("Expected SerializationException")
             } catch (_: SecureStoreException.SerializationException) {
             }
 
-            assertEquals(stored, store(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).getObject(KEY, OldCredentials.serializer()))
+            assertEquals(
+                stored,
+                store(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).getObject(KEY, OldCredentials.serializer()),
+            )
         }
 
     @Test
@@ -100,7 +109,10 @@ class DecryptionFailurePolicyInstrumentedTest {
             assertFalse(storage.contains(THIRD_KEY))
             assertEquals(VALUE, storage.getString(OTHER_KEY))
             // Committed, not queued: what is on disk already lacks the values.
-            val onDisk = context.createDeviceProtectedStorageContext().dataDir.resolve("shared_prefs/secure_storage_prefs_$namespace.xml").readText()
+            val onDisk =
+                context.createDeviceProtectedStorageContext().dataDir.resolve(
+                    "shared_prefs/secure_storage_prefs_$namespace.xml",
+                ).readText()
             assertFalse(onDisk.contains("\"$KEY\""))
             assertFalse(onDisk.contains("\"$THIRD_KEY\""))
             assertTrue(onDisk.contains("\"$OTHER_KEY\""))
@@ -113,7 +125,9 @@ class DecryptionFailurePolicyInstrumentedTest {
             storage.putString(KEY, VALUE)
             corruptValue(KEY)
 
-            for (read in listOf<suspend () -> Any?>({ storage.getString(KEY) }, { storage.getObject(KEY, OldCredentials.serializer()) })) {
+            for (read in listOf<suspend () -> Any?>({
+                storage.getString(KEY)
+            }, { storage.getObject(KEY, OldCredentials.serializer()) })) {
                 try {
                     read()
                     fail("Expected DecryptionException")

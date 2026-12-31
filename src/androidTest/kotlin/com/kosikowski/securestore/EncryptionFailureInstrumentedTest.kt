@@ -31,7 +31,6 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class EncryptionFailureInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "encryption_failure_${System.nanoTime()}"
@@ -86,7 +85,11 @@ class EncryptionFailureInstrumentedTest {
                 assertArrayEquals(CONTENT, storage.readBlob(BLOB))
                 assertFalse(storage.blobExists(OTHER_BLOB))
                 assertEquals(setOf(BLOB), working.getAllBlobNames())
-                val partialFiles = File(deviceProtectedContext.filesDir, "secure_blobs_${config.namespace}.partial").list()
+                val partialFiles =
+                    File(
+                        deviceProtectedContext.filesDir,
+                        "secure_blobs_${config.namespace}.partial",
+                    ).list()
                 assertTrue("a partial file was left behind", partialFiles.isNullOrEmpty())
             }
         }
@@ -102,7 +105,10 @@ class EncryptionFailureInstrumentedTest {
                     { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(it) },
                     { cipher ->
                         object : Aead by cipher {
-                            override fun encrypt(plaintext: ByteArray?, associatedData: ByteArray?): ByteArray {
+                            override fun encrypt(
+                                plaintext: ByteArray?,
+                                associatedData: ByteArray?,
+                            ): ByteArray {
                                 encryptions++
                                 return cipher.encrypt(plaintext, associatedData)
                             }
@@ -131,12 +137,16 @@ class EncryptionFailureInstrumentedTest {
             }
             val failingDecryption: (Aead) -> Aead = { cipher ->
                 object : Aead by cipher {
-                    override fun decrypt(ciphertext: ByteArray?, associatedData: ByteArray?): ByteArray = throw failure
+                    override fun decrypt(
+                        ciphertext: ByteArray?,
+                        associatedData: ByteArray?,
+                    ): ByteArray = throw failure
                 }
             }
             val keystore: (String) -> Aead = { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(it) }
 
-            val throwing = SecureStorageImpl(context, config(DecryptionFailurePolicy.THROW_EXCEPTION), keystore, failingDecryption)
+            val throwing =
+                SecureStorageImpl(context, config(DecryptionFailurePolicy.THROW_EXCEPTION), keystore, failingDecryption)
             for (read in listOf<suspend () -> Any?>({ throwing.getString(KEY) }, { throwing.readBlob(BLOB) })) {
                 try {
                     read()
@@ -146,7 +156,8 @@ class EncryptionFailureInstrumentedTest {
                 }
             }
 
-            val returningNull = SecureStorageImpl(context, config(DecryptionFailurePolicy.RETURN_NULL), keystore, failingDecryption)
+            val returningNull =
+                SecureStorageImpl(context, config(DecryptionFailurePolicy.RETURN_NULL), keystore, failingDecryption)
             assertNull(returningNull.getString(KEY))
             assertNull(returningNull.readBlob(BLOB))
             assertTrue(returningNull.contains(KEY))
@@ -165,7 +176,10 @@ class EncryptionFailureInstrumentedTest {
             { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(it) },
             { cipher ->
                 object : Aead by cipher {
-                    override fun encrypt(plaintext: ByteArray?, associatedData: ByteArray?): ByteArray = throw failure
+                    override fun encrypt(
+                        plaintext: ByteArray?,
+                        associatedData: ByteArray?,
+                    ): ByteArray = throw failure
                 }
             },
         )
@@ -197,7 +211,10 @@ class EncryptionFailureInstrumentedTest {
     private object FailingSerializer : KSerializer<String> {
         override val descriptor: SerialDescriptor = String.serializer().descriptor
 
-        override fun serialize(encoder: Encoder, value: String): Unit = throw IllegalStateException("cannot serialize")
+        override fun serialize(
+            encoder: Encoder,
+            value: String,
+        ): Unit = throw IllegalStateException("cannot serialize")
 
         override fun deserialize(decoder: Decoder): String = throw IllegalStateException("cannot deserialize")
     }

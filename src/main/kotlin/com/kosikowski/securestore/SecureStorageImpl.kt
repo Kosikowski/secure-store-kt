@@ -21,7 +21,6 @@ import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
 import com.google.crypto.tink.subtle.Hex
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -83,8 +82,12 @@ import kotlin.concurrent.write
  * @see SecureStorage
  * @see SecureStoreConfig
  */
-// Edits are committed by commitOrThrow, which lint does not follow, and commit() is wanted over apply().
-@SuppressLint("CommitPrefEdits", "ApplySharedPref")
+@SuppressLint(
+    // Edits are committed by commitOrThrow, which lint does not follow.
+    "CommitPrefEdits",
+    // commit() is wanted over apply(): a queued write could land after a reset.
+    "ApplySharedPref",
+)
 class SecureStorageImpl internal constructor(
     context: Context,
     private val config: SecureStoreConfig,
@@ -93,7 +96,6 @@ class SecureStorageImpl internal constructor(
     /** Applied to the ciphers that encrypt values and blobs. Replaced in tests, to make a cipher fail. */
     private val dataCipher: (Aead) -> Aead = { it },
 ) : SecureStorage {
-
     constructor(
         context: Context,
         config: SecureStoreConfig = SecureStoreConfig.DEFAULT,
@@ -195,10 +197,13 @@ class SecureStorageImpl internal constructor(
     )
 
     private val shared: SharedState =
-        sharedStates.getOrPut("${config.storageMode}/${config.namespace}") { SharedState(masterKeyAlias, layout) }.also {
+        sharedStates.getOrPut(
+            "${config.storageMode}/${config.namespace}",
+        ) { SharedState(masterKeyAlias, layout) }.also {
             require(it.masterKeyAlias == masterKeyAlias) {
-                "Namespace '${config.namespace}' is already used in this process with master key alias '${it.masterKeyAlias}'. " +
-                    "Stores that share a namespace must use the same master key alias: with different ones, each would " +
+                "Namespace '${config.namespace}' is already used in this process with master key alias " +
+                    "'${it.masterKeyAlias}'. Stores that share a namespace must use the same master key alias: " +
+                    "with different ones, each would " +
                     "treat the other's keysets as lost and delete them."
             }
             require(it.layout == layout) {
@@ -271,7 +276,10 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun keysetsExist(): Boolean = listOf(fileKeysetFile, prefsKeysetFile).any { keysetContext.sharedPreferencesFile(it).exists() }
+    private fun keysetsExist(): Boolean =
+        listOf(fileKeysetFile, prefsKeysetFile).any {
+            keysetContext.sharedPreferencesFile(it).exists()
+        }
 
     /**
      * Tink stores a keyset in cleartext, with only a log message, when the Keystore fails while the
@@ -284,7 +292,14 @@ class SecureStorageImpl internal constructor(
             val masterKey = masterKeyProvider(masterKeyUri)
             protectKeyset(fileKeysetKey, fileKeysetFile, masterKey, Aead::class.java)
             protectKeyset(prefsKeysetKey, prefsKeysetFile, masterKey, Aead::class.java)
-            if (usesNameEncryption) protectKeyset(namesKeysetKey, namesKeysetFile, masterKey, DeterministicAead::class.java)
+            if (usesNameEncryption) {
+                protectKeyset(
+                    namesKeysetKey,
+                    namesKeysetFile,
+                    masterKey,
+                    DeterministicAead::class.java,
+                )
+            }
         } catch (e: Exception) {
             throw SecureStoreException.InitializationException(
                 "The keysets are not protected by the Android Keystore and could not be protected with it",
@@ -293,16 +308,45 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun protectKeyset(keysetKey: String, keysetFile: String, masterKey: Aead, primitive: Class<*>) {
+    private fun protectKeyset(
+        keysetKey: String,
+        keysetFile: String,
+        masterKey: Aead,
+        primitive: Class<*>,
+    ) {
         val stored = keysetContext.getSharedPreferences(keysetFile, Context.MODE_PRIVATE)
-        val serialized = Hex.decode(stored.getString(keysetKey, null) ?: throw IOException("Keyset $keysetKey is missing"))
-        if (runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(serialized, masterKey, NO_ASSOCIATED_DATA, RegistryConfiguration.get()) }.isSuccess) return
+        val serialized =
+            Hex.decode(
+                stored.getString(keysetKey, null) ?: throw IOException("Keyset $keysetKey is missing"),
+            )
+        if (runCatching {
+                TinkProtoKeysetFormat.parseEncryptedKeyset(
+                    serialized,
+                    masterKey,
+                    NO_ASSOCIATED_DATA,
+                    RegistryConfiguration.get(),
+                )
+            }.isSuccess
+        ) {
+            return
+        }
 
         // Not decrypted by the master key: a cleartext keyset, or a Keystore failure. Only a keyset that
         // parses as cleartext and works is written back, so a failure cannot replace a good keyset.
-        val keyset = TinkProtoKeysetFormat.parseKeyset(serialized, InsecureSecretKeyAccess.get(), RegistryConfiguration.get())
+        val keyset =
+            TinkProtoKeysetFormat.parseKeyset(
+                serialized,
+                InsecureSecretKeyAccess.get(),
+                RegistryConfiguration.get(),
+            )
         keyset.getPrimitive(RegistryConfiguration.get(), primitive)
-        val encrypted = TinkProtoKeysetFormat.serializeEncryptedKeyset(keyset, masterKey, NO_ASSOCIATED_DATA, RegistryConfiguration.get())
+        val encrypted =
+            TinkProtoKeysetFormat.serializeEncryptedKeyset(
+                keyset,
+                masterKey,
+                NO_ASSOCIATED_DATA,
+                RegistryConfiguration.get(),
+            )
         stored.edit().putString(keysetKey, Hex.encode(encrypted)).commitOrThrow()
     }
 
@@ -325,14 +369,20 @@ class SecureStorageImpl internal constructor(
                 val failure = e.cause ?: e
                 if (!failure.isLostKeyset(::masterKeyExists)) throw e
                 if (config.keysetLossPolicy == KeysetLossPolicy.THROW) {
-                    throw SecureStoreException.KeysetLostException("Keysets can no longer be opened; stored data is unrecoverable", failure)
+                    throw SecureStoreException.KeysetLostException(
+                        "Keysets can no longer be opened; stored data is unrecoverable",
+                        failure,
+                    )
                 }
                 failure
             }
         try {
             deleteKeysetsAndData()
         } catch (deletion: Exception) {
-            throw SecureStoreException.InitializationException("Failed to discard keysets that can no longer be opened", deletion)
+            throw SecureStoreException.InitializationException(
+                "Failed to discard keysets that can no longer be opened",
+                deletion,
+            )
                 .apply { addSuppressed(lostKeysetFailure) }
         }
         pendingResetCause.set(lostKeysetFailure)
@@ -346,7 +396,14 @@ class SecureStorageImpl internal constructor(
     private fun openKeysetsOrThrow(): Keysets =
         try {
             removeEntriesWithLegacyNames()
-            val names = if (usesNameEncryption) NameCipher(nameKeyset().getPrimitive(RegistryConfiguration.get(), DeterministicAead::class.java)) else null
+            val names =
+                if (usesNameEncryption) {
+                    NameCipher(
+                        nameKeyset().getPrimitive(RegistryConfiguration.get(), DeterministicAead::class.java),
+                    )
+                } else {
+                    null
+                }
             Keysets(
                 generation = shared.generation,
                 fileAead = dataCipher(keysetAead(fileKeysetKey, fileKeysetFile)),
@@ -364,18 +421,27 @@ class SecureStorageImpl internal constructor(
             throw SecureStoreException.InitializationException("Failed to open keysets", e)
         }
 
-    private fun keysetAead(keysetKey: String, keysetFile: String): Aead =
+    private fun keysetAead(
+        keysetKey: String,
+        keysetFile: String,
+    ): Aead =
         keysetManager(keysetKey, keysetFile).keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
 
     /** [keysetKey] is the preference that holds the keyset, in the shared preferences file [keysetFile]. */
-    private fun keysetManager(keysetKey: String, keysetFile: String): AndroidKeysetManager =
+    private fun keysetManager(
+        keysetKey: String,
+        keysetFile: String,
+    ): AndroidKeysetManager =
         AndroidKeysetManager.Builder()
             .withSharedPref(keysetContext, keysetKey, keysetFile)
             .withKeyTemplate(config.encryption.keyTemplate)
             .withMasterKeyUri(masterKeyUri)
             .build()
 
-    private fun addPrimaryKey(keysetKey: String, keysetFile: String) {
+    private fun addPrimaryKey(
+        keysetKey: String,
+        keysetFile: String,
+    ) {
         val manager = keysetManager(keysetKey, keysetFile).add(config.encryption.keyTemplate)
         val keyset = manager.keysetHandle
         manager.setPrimary(keyset.getAt(keyset.size() - 1).id)
@@ -400,7 +466,12 @@ class SecureStorageImpl internal constructor(
 
         val legacyNames = keysetAead(legacyNamesKeysetKey, legacyNamesKeysetFile)
         val isLegacyName = { name: String ->
-            runCatching { legacyNames.decrypt(android.util.Base64.decode(name, LEGACY_NAME_BASE64_FLAGS), null) }.isSuccess
+            runCatching {
+                legacyNames.decrypt(
+                    android.util.Base64.decode(name, LEGACY_NAME_BASE64_FLAGS),
+                    null,
+                )
+            }.isSuccess
         }
         val values = storageContext.getSharedPreferences(sharedPrefsName, Context.MODE_PRIVATE)
         val legacyKeys = values.all.keys.filter(isLegacyName)
@@ -424,7 +495,11 @@ class SecureStorageImpl internal constructor(
     private fun copyLegacyKeysets() {
         if (config.storageMode != StorageMode.DEVICE_PROTECTED) return
 
-        val missing = listOf(fileKeysetFile, prefsKeysetFile).filterNot { storageContext.sharedPreferencesFile(it).exists() }
+        val missing =
+            listOf(
+                fileKeysetFile,
+                prefsKeysetFile,
+            ).filterNot { storageContext.sharedPreferencesFile(it).exists() }
         if (missing.isEmpty() || !hasStoredData()) return
 
         if (!isUserUnlocked()) {
@@ -504,7 +579,10 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun deleteSharedPreferencesOrThrow(context: Context, name: String) {
+    private fun deleteSharedPreferencesOrThrow(
+        context: Context,
+        name: String,
+    ) {
         if (!context.deleteSharedPreferences(name)) throw IOException("Failed to delete shared preferences $name")
     }
 
@@ -530,7 +608,13 @@ class SecureStorageImpl internal constructor(
         File(storageContext.filesDir, "$secureFileDir.partial").apply { mkdirs() }
     }
 
-    private fun getFileLock(fileName: String): Any = shared.fileLocks[Math.floorMod(fileName.hashCode(), FILE_LOCK_STRIPES)]
+    private fun getFileLock(fileName: String): Any =
+        shared.fileLocks[
+            Math.floorMod(
+                fileName.hashCode(),
+                FILE_LOCK_STRIPES,
+            ),
+        ]
 
     // ==================== Computed Properties ====================
 
@@ -578,29 +662,35 @@ class SecureStorageImpl internal constructor(
 
     // ==================== String Operations ====================
 
-    override suspend fun putString(key: String, value: String) = withContext(config.ioDispatcher) {
+    override suspend fun putString(
+        key: String,
+        value: String,
+    ) = withContext(config.ioDispatcher) {
         withKeysets { keysets -> storeValue(keysets, key, value, "string") }
     }
 
-    override suspend fun getString(key: String): String? = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            try {
-                keysets.preferences.getString(key, null)
-            } catch (e: Exception) {
-                handleDecryptionFailure(keysets, key, e)
+    override suspend fun getString(key: String): String? =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                try {
+                    keysets.preferences.getString(key, null)
+                } catch (e: Exception) {
+                    handleDecryptionFailure(keysets, key, e)
+                }
             }
         }
-    }
 
-    override suspend fun removeString(key: String) = withContext(config.ioDispatcher) {
-        withKeysets { keysets -> removeValue(keysets, key) }
-    }
-
-    override suspend fun contains(key: String): Boolean = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            keysets.preferences.contains(key)
+    override suspend fun removeString(key: String) =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets -> removeValue(keysets, key) }
         }
-    }
+
+    override suspend fun contains(key: String): Boolean =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                keysets.preferences.contains(key)
+            }
+        }
 
     // ==================== Object Operations ====================
 
@@ -609,11 +699,12 @@ class SecureStorageImpl internal constructor(
         value: T,
         serializer: KSerializer<T>,
     ) = withContext(config.ioDispatcher) {
-        val payload = try {
-            json.encodeToString(serializer, value)
-        } catch (e: Exception) {
-            throw SecureStoreException.SerializationException("Failed to serialize object for key: $key", e)
-        }
+        val payload =
+            try {
+                json.encodeToString(serializer, value)
+            } catch (e: Exception) {
+                throw SecureStoreException.SerializationException("Failed to serialize object for key: $key", e)
+            }
 
         withKeysets { keysets -> storeValue(keysets, key, payload, "object") }
     }
@@ -621,37 +712,45 @@ class SecureStorageImpl internal constructor(
     override suspend fun <T> getObject(
         key: String,
         serializer: KSerializer<T>,
-    ): T? = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            val raw = try {
-                keysets.preferences.getString(key, null)
-            } catch (e: Exception) {
-                return@withKeysets handleDecryptionFailure(keysets, key, e)
-            }
+    ): T? =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                val raw =
+                    try {
+                        keysets.preferences.getString(key, null)
+                    } catch (e: Exception) {
+                        return@withKeysets handleDecryptionFailure(keysets, key, e)
+                    }
 
-            raw?.let {
-                try {
-                    json.decodeFromString(serializer, it)
-                } catch (e: Exception) {
-                    // The value decrypted, so it is what the app stored: it is not corrupted, it does not
-                    // fit the serializer, as after a change to the class. It is never deleted for that.
-                    when (config.decryptionFailurePolicy) {
-                        DecryptionFailurePolicy.THROW_EXCEPTION ->
-                            throw SecureStoreException.SerializationException("Failed to deserialize object for key: $key", e)
-                        DecryptionFailurePolicy.DELETE_AND_RETURN_NULL,
-                        DecryptionFailurePolicy.RETURN_NULL,
-                        -> null
+                raw?.let {
+                    try {
+                        json.decodeFromString(serializer, it)
+                    } catch (e: Exception) {
+                        // The value decrypted, so it is what the app stored: it is not corrupted, it does not
+                        // fit the serializer, as after a change to the class. It is never deleted for that.
+                        when (config.decryptionFailurePolicy) {
+                            DecryptionFailurePolicy.THROW_EXCEPTION ->
+                                throw SecureStoreException.SerializationException(
+                                    "Failed to deserialize object for key: $key",
+                                    e,
+                                )
+                            DecryptionFailurePolicy.DELETE_AND_RETURN_NULL,
+                            DecryptionFailurePolicy.RETURN_NULL,
+                            -> null
+                        }
                     }
                 }
             }
         }
-    }
 
     override suspend fun removeObject(key: String) = removeString(key)
 
     // ==================== Blob Operations ====================
 
-    override suspend fun saveBlob(fileName: String, payload: ByteArray) = withContext(config.ioDispatcher) {
+    override suspend fun saveBlob(
+        fileName: String,
+        payload: ByteArray,
+    ) = withContext(config.ioDispatcher) {
         withKeysets { keysets ->
             val storageFileName = keysets.storedFileName(fileName)
             val associatedData = if (config.useAssociatedData) fileName.toByteArray(Charsets.UTF_8) else null
@@ -669,152 +768,163 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    override suspend fun readBlob(fileName: String): ByteArray? = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            val storageFileName = keysets.storedFileName(fileName)
-            val associatedData = if (config.useAssociatedData) fileName.toByteArray(Charsets.UTF_8) else null
+    override suspend fun readBlob(fileName: String): ByteArray? =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                val storageFileName = keysets.storedFileName(fileName)
+                val associatedData = if (config.useAssociatedData) fileName.toByteArray(Charsets.UTF_8) else null
 
-            synchronized(getFileLock(storageFileName)) {
-                val target = getFile(storageFileName)
-                if (!target.exists()) return@withKeysets null
+                synchronized(getFileLock(storageFileName)) {
+                    val target = getFile(storageFileName)
+                    if (!target.exists()) return@withKeysets null
 
-                // A file that cannot be read says nothing about its content, so it is not a decryption
-                // failure: the policy must not hide the error, or delete a blob that may be intact.
-                val ciphertext =
+                    // A file that cannot be read says nothing about its content, so it is not a decryption
+                    // failure: the policy must not hide the error, or delete a blob that may be intact.
+                    val ciphertext =
+                        try {
+                            target.readBytes()
+                        } catch (e: IOException) {
+                            throw SecureStoreException.StorageException("Failed to read blob: $fileName", e)
+                        }
                     try {
-                        target.readBytes()
-                    } catch (e: IOException) {
-                        throw SecureStoreException.StorageException("Failed to read blob: $fileName", e)
+                        keysets.fileAead.decrypt(ciphertext, associatedData)
+                    } catch (e: GeneralSecurityException) {
+                        handleBlobDecryptionFailure(fileName, storageFileName, e)
                     }
-                try {
-                    keysets.fileAead.decrypt(ciphertext, associatedData)
-                } catch (e: GeneralSecurityException) {
-                    handleBlobDecryptionFailure(fileName, storageFileName, e)
                 }
             }
         }
-    }
 
-    override suspend fun deleteBlob(fileName: String): Boolean = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            val storageFileName = keysets.storedFileName(fileName)
+    override suspend fun deleteBlob(fileName: String): Boolean =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                val storageFileName = keysets.storedFileName(fileName)
 
-            synchronized(getFileLock(storageFileName)) {
-                val target = getFile(storageFileName)
-                when {
-                    target.delete() -> true
-                    target.exists() -> throw SecureStoreException.StorageException("Failed to delete blob: $fileName")
-                    else -> false
+                synchronized(getFileLock(storageFileName)) {
+                    val target = getFile(storageFileName)
+                    when {
+                        target.delete() -> true
+                        target.exists() -> throw SecureStoreException.StorageException(
+                            "Failed to delete blob: $fileName",
+                        )
+                        else -> false
+                    }
                 }
             }
         }
-    }
 
-    override suspend fun blobExists(fileName: String): Boolean = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            getFile(keysets.storedFileName(fileName)).exists()
+    override suspend fun blobExists(fileName: String): Boolean =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                getFile(keysets.storedFileName(fileName)).exists()
+            }
         }
-    }
 
     // ==================== Bulk Operations ====================
 
-    override suspend fun clearAll(): Unit = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            synchronized(shared) {
-                try {
-                    keysets.preferences
-                        .edit()
-                        .clear()
-                        .commitOrThrow()
+    override suspend fun clearAll(): Unit =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                synchronized(shared) {
+                    try {
+                        keysets.preferences
+                            .edit()
+                            .clear()
+                            .commitOrThrow()
 
-                    storageDirectory.listFilesOrThrow().forEach { file ->
-                        synchronized(getFileLock(file.name)) {
-                            // Another instance may have deleted it since the directory was listed.
-                            if (!file.delete() && file.exists()) throw IOException("Failed to delete $file")
+                        storageDirectory.listFilesOrThrow().forEach { file ->
+                            synchronized(getFileLock(file.name)) {
+                                // Another instance may have deleted it since the directory was listed.
+                                if (!file.delete() && file.exists()) throw IOException("Failed to delete $file")
+                            }
                         }
+                        deletePartialBlobFiles()
+                    } catch (e: SecureStoreException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw SecureStoreException.StorageException("Failed to clear all data", e)
                     }
-                    deletePartialBlobFiles()
-                } catch (e: SecureStoreException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw SecureStoreException.StorageException("Failed to clear all data", e)
                 }
             }
         }
-    }
 
-    override suspend fun rotateKeys(): Unit = withContext(config.ioDispatcher) {
-        currentKeysets()
-        notifyPendingReset()
-        shared.lock.write {
-            try {
-                addPrimaryKey(fileKeysetKey, fileKeysetFile)
-                addPrimaryKey(prefsKeysetKey, prefsKeysetFile)
-            } catch (e: Exception) {
-                throw SecureStoreException.KeystoreException("Failed to rotate keys", e)
-            } finally {
-                shared.generation++
+    override suspend fun rotateKeys(): Unit =
+        withContext(config.ioDispatcher) {
+            currentKeysets()
+            notifyPendingReset()
+            shared.lock.write {
+                try {
+                    addPrimaryKey(fileKeysetKey, fileKeysetFile)
+                    addPrimaryKey(prefsKeysetKey, prefsKeysetFile)
+                } catch (e: Exception) {
+                    throw SecureStoreException.KeystoreException("Failed to rotate keys", e)
+                } finally {
+                    shared.generation++
+                }
             }
         }
-    }
 
-    override suspend fun reset(): Unit = withContext(config.ioDispatcher) {
-        shared.lock.write {
-            openKeysets = null
-            try {
-                deleteKeysetsAndData()
-            } catch (e: Exception) {
-                throw SecureStoreException.StorageException("Failed to reset secure storage", e)
+    override suspend fun reset(): Unit =
+        withContext(config.ioDispatcher) {
+            shared.lock.write {
+                openKeysets = null
+                try {
+                    deleteKeysetsAndData()
+                } catch (e: Exception) {
+                    throw SecureStoreException.StorageException("Failed to reset secure storage", e)
+                }
             }
         }
-    }
 
-    override suspend fun getAllKeys(): Set<String> = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            val allKeys = keysets.preferences.all.keys
-            val names = keysets.names
-            if (config.encryptKeys && names != null) {
-                allKeys.mapNotNull { encryptedKey ->
-                    try {
-                        names.decryptKey(encryptedKey)
-                    } catch (e: Exception) {
-                        null // Skip keys that can't be decrypted
-                    }
-                }.toSet()
-            } else {
-                allKeys.toSet()
+    override suspend fun getAllKeys(): Set<String> =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                val allKeys = keysets.preferences.all.keys
+                val names = keysets.names
+                if (config.encryptKeys && names != null) {
+                    allKeys.mapNotNull { encryptedKey ->
+                        try {
+                            names.decryptKey(encryptedKey)
+                        } catch (e: Exception) {
+                            null // Skip keys that can't be decrypted
+                        }
+                    }.toSet()
+                } else {
+                    allKeys.toSet()
+                }
             }
         }
-    }
 
-    override suspend fun getAllBlobNames(): Set<String> = withContext(config.ioDispatcher) {
-        withKeysets { keysets ->
-            val files = storageDirectory.listFiles() ?: return@withKeysets emptySet()
+    override suspend fun getAllBlobNames(): Set<String> =
+        withContext(config.ioDispatcher) {
+            withKeysets { keysets ->
+                val files = storageDirectory.listFiles() ?: return@withKeysets emptySet()
 
-            val names = keysets.names
-            if (config.encryptFileNames && names != null) {
-                files.mapNotNull { file ->
-                    try {
-                        names.decryptFileName(file.name)
-                    } catch (e: Exception) {
-                        null // Skip files that can't be decrypted
-                    }
-                }.toSet()
-            } else {
-                files.map { it.name }.toSet()
+                val names = keysets.names
+                if (config.encryptFileNames && names != null) {
+                    files.mapNotNull { file ->
+                        try {
+                            names.decryptFileName(file.name)
+                        } catch (e: Exception) {
+                            null // Skip files that can't be decrypted
+                        }
+                    }.toSet()
+                } else {
+                    files.map { it.name }.toSet()
+                }
             }
         }
-    }
 
     // ==================== Metadata ====================
 
-    override fun getStoreInfo(): SecureStoreInfo = SecureStoreInfo(
-        encryptionAlgorithm = config.encryption.name,
-        isHardwareBacked = runCatching { masterKeyIsHardwareBacked() }.getOrNull() ?: false,
-        namespace = config.namespace,
-        keyEncryptionEnabled = config.encryptKeys,
-        fileNameEncryptionEnabled = config.encryptFileNames,
-    )
+    override fun getStoreInfo(): SecureStoreInfo =
+        SecureStoreInfo(
+            encryptionAlgorithm = config.encryption.name,
+            isHardwareBacked = runCatching { masterKeyIsHardwareBacked() }.getOrNull() ?: false,
+            namespace = config.namespace,
+            keyEncryptionEnabled = config.encryptKeys,
+            fileNameEncryptionEnabled = config.encryptFileNames,
+        )
 
     // ==================== Private Helpers ====================
 
@@ -825,7 +935,10 @@ class SecureStorageImpl internal constructor(
      * The new content is written and synced to a separate file first, then renamed over the blob, so
      * the blob holds either its old or its new content.
      */
-    private fun writeBlobFile(storageFileName: String, content: ByteArray) {
+    private fun writeBlobFile(
+        storageFileName: String,
+        content: ByteArray,
+    ) {
         val partial = File(partialBlobDirectory, storageFileName)
         FileOutputStream(partial).use { output ->
             output.write(content)
@@ -844,7 +957,12 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun storeValue(keysets: Keysets, key: String, value: String, kind: String) {
+    private fun storeValue(
+        keysets: Keysets,
+        key: String,
+        value: String,
+        kind: String,
+    ) {
         try {
             keysets.preferences
                 .edit()
@@ -855,7 +973,10 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun removeValue(keysets: Keysets, key: String) {
+    private fun removeValue(
+        keysets: Keysets,
+        key: String,
+    ) {
         try {
             keysets.preferences
                 .edit()
@@ -880,8 +1001,15 @@ class SecureStorageImpl internal constructor(
      * be checked once the key exists.
      */
     private fun masterKeyIsHardwareBacked(): Boolean? {
-        val key = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.getKey(masterKeyAlias, null) as? SecretKey ?: return null
-        val keyInfo = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java) as KeyInfo
+        val key =
+            KeyStore.getInstance(ANDROID_KEYSTORE).apply {
+                load(null)
+            }.getKey(masterKeyAlias, null) as? SecretKey ?: return null
+        val keyInfo =
+            SecretKeyFactory.getInstance(
+                key.algorithm,
+                ANDROID_KEYSTORE,
+            ).getKeySpec(key, KeyInfo::class.java) as KeyInfo
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             keyInfo.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
                 keyInfo.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX ||
@@ -899,7 +1027,11 @@ class SecureStorageImpl internal constructor(
     private fun Keysets.storedFileName(fileName: String): String =
         names?.takeIf { config.encryptFileNames }?.encryptFileName(fileName) ?: fileName.also(::requireBlobFileName)
 
-    private fun <T> handleDecryptionFailure(keysets: Keysets, key: String, e: Exception): T? {
+    private fun <T> handleDecryptionFailure(
+        keysets: Keysets,
+        key: String,
+        e: Exception,
+    ): T? {
         return when (config.decryptionFailurePolicy) {
             DecryptionFailurePolicy.THROW_EXCEPTION ->
                 throw e as? SecureStoreException.DecryptionException
@@ -918,7 +1050,11 @@ class SecureStorageImpl internal constructor(
         }
     }
 
-    private fun handleBlobDecryptionFailure(originalFileName: String, storageFileName: String, e: Exception): ByteArray? {
+    private fun handleBlobDecryptionFailure(
+        originalFileName: String,
+        storageFileName: String,
+        e: Exception,
+    ): ByteArray? {
         return when (config.decryptionFailurePolicy) {
             DecryptionFailurePolicy.THROW_EXCEPTION ->
                 throw SecureStoreException.DecryptionException("Failed to decrypt blob: $originalFileName", e)
@@ -956,8 +1092,10 @@ class SecureStorageImpl internal constructor(
         private val useAssociatedData: Boolean,
         private val secureMemory: Boolean,
     ) : SharedPreferences by delegate {
-
-        override fun getString(key: String?, defValue: String?): String? {
+        override fun getString(
+            key: String?,
+            defValue: String?,
+        ): String? {
             if (key == null) return defValue
 
             val storageKey = encryptKeyIfNeeded(key)
@@ -986,13 +1124,14 @@ class SecureStorageImpl internal constructor(
             return delegate.contains(storageKey)
         }
 
-        override fun edit(): SharedPreferences.Editor = TinkEditor(
-            delegate = delegate.edit(),
-            aead = aead,
-            names = names,
-            useAssociatedData = useAssociatedData,
-            secureMemory = secureMemory,
-        )
+        override fun edit(): SharedPreferences.Editor =
+            TinkEditor(
+                delegate = delegate.edit(),
+                aead = aead,
+                names = names,
+                useAssociatedData = useAssociatedData,
+                secureMemory = secureMemory,
+            )
 
         private fun encryptKeyIfNeeded(key: String): String = names?.encryptKey(key) ?: key
     }
@@ -1007,8 +1146,10 @@ class SecureStorageImpl internal constructor(
         private val useAssociatedData: Boolean,
         private val secureMemory: Boolean,
     ) : SharedPreferences.Editor by delegate {
-
-        override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+        override fun putString(
+            key: String?,
+            value: String?,
+        ): SharedPreferences.Editor {
             if (key == null || value == null) return this
 
             val storageKey = encryptKeyIfNeeded(key)

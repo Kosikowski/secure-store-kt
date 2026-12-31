@@ -20,7 +20,6 @@ import kotlinx.serialization.KSerializer
  * @see SecureStoreConfig
  */
 interface SecureStorage {
-
     // ==================== STRING OPERATIONS ====================
 
     /**
@@ -31,7 +30,10 @@ interface SecureStorage {
      * @throws SecureStoreException.EncryptionException if encryption fails
      * @throws SecureStoreException.StorageException if storage fails
      */
-    suspend fun putString(key: String, value: String)
+    suspend fun putString(
+        key: String,
+        value: String,
+    )
 
     /**
      * Reads a string stored under [key], or null if it does not exist.
@@ -73,7 +75,11 @@ interface SecureStorage {
      * @throws SecureStoreException.EncryptionException if encryption fails
      * @throws SecureStoreException.StorageException if storage fails
      */
-    suspend fun <T> putObject(key: String, value: T, serializer: KSerializer<T>)
+    suspend fun <T> putObject(
+        key: String,
+        value: T,
+        serializer: KSerializer<T>,
+    )
 
     /**
      * Reads an object stored under [key].
@@ -87,7 +93,10 @@ interface SecureStorage {
      * @throws SecureStoreException.DecryptionException if configured to throw on failure
      * @throws SecureStoreException.SerializationException if configured to throw on failure
      */
-    suspend fun <T> getObject(key: String, serializer: KSerializer<T>): T?
+    suspend fun <T> getObject(
+        key: String,
+        serializer: KSerializer<T>,
+    ): T?
 
     /**
      * Removes an object stored under [key].
@@ -112,7 +121,10 @@ interface SecureStorage {
      * @throws SecureStoreException.EncryptionException if encryption fails
      * @throws SecureStoreException.StorageException if file write fails
      */
-    suspend fun saveBlob(fileName: String, payload: ByteArray)
+    suspend fun saveBlob(
+        fileName: String,
+        payload: ByteArray,
+    )
 
     /**
      * Reads the blob stored under [fileName].

@@ -31,7 +31,11 @@ class KeysetLossTest {
 
     @Test
     fun keysetThatIsNotHex_isLost() {
-        assertTrue(CharConversionException("can't read keyset; the pref value is not a valid hex string").isLostKeyset(keyPresent))
+        assertTrue(
+            CharConversionException(
+                "can't read keyset; the pref value is not a valid hex string",
+            ).isLostKeyset(keyPresent),
+        )
     }
 
     @Test

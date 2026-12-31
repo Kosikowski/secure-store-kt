@@ -22,7 +22,9 @@ androidx-annotation = "1.8.2"
 
 # Tools
 dokka = "1.9.20"
-ktlint = "11.6.1"
+# The ktlint Gradle plugin. 11.x did not find sources in src/*/kotlin: every source set check was
+# skipped and only the build scripts were checked.
+ktlint = "12.1.2"
 ktlintVersion = "1.0.1"
 mavenPublish = "0.29.0"
 

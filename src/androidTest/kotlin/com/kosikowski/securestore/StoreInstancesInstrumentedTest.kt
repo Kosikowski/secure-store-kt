@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class StoreInstancesInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val deviceProtectedContext: Context = context.createDeviceProtectedStorageContext()
     private val namespace = "store_instances_${System.nanoTime()}"
@@ -33,7 +32,9 @@ class StoreInstancesInstrumentedTest {
     fun tearDown() =
         runBlocking {
             SecureStorageImpl(context, config()).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
@@ -57,7 +58,9 @@ class StoreInstancesInstrumentedTest {
             val older = SecureStorageImpl(context, config())
             older.putString(KEY, VALUE)
             older.saveBlob(BLOB, BLOB_CONTENT)
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
 
             assertNull(SecureStorageImpl(context, config()).getString(KEY))
             older.putString(OTHER_KEY, OTHER_VALUE)
@@ -156,7 +159,9 @@ class StoreInstancesInstrumentedTest {
 
             val others =
                 listOf(
-                    config().toBuilder().decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).build(),
+                    config().toBuilder().decryptionFailurePolicy(
+                        DecryptionFailurePolicy.DELETE_AND_RETURN_NULL,
+                    ).build(),
                     config().toBuilder().encryption(EncryptionAlgorithm.CHACHA20_POLY1305).build(),
                     config().toBuilder().secureMemory(true).keysetLossPolicy(KeysetLossPolicy.THROW).build(),
                 )
@@ -172,7 +177,10 @@ class StoreInstancesInstrumentedTest {
     fun sameNamespaceInTheOtherStorageMode_mayStoreEntriesDifferently() =
         runBlocking {
             SecureStorageImpl(context, config())
-            val credentialProtected = config().toBuilder().storageMode(StorageMode.CREDENTIAL_PROTECTED).encryptKeys(true).build()
+            val credentialProtected =
+                config().toBuilder().storageMode(
+                    StorageMode.CREDENTIAL_PROTECTED,
+                ).encryptKeys(true).build()
 
             val storage = SecureStorageImpl(context, credentialProtected)
             try {
@@ -189,7 +197,10 @@ class StoreInstancesInstrumentedTest {
 
         assertThrows(IllegalArgumentException::class.java) { SecureStorageImpl(context, SecureStoreConfig.PERFORMANCE) }
         // With its own namespace it can be used next to DEFAULT.
-        SecureStorageImpl(context, SecureStoreConfig.PERFORMANCE.toBuilder().namespace("${namespace}_performance").build())
+        SecureStorageImpl(
+            context,
+            SecureStoreConfig.PERFORMANCE.toBuilder().namespace("${namespace}_performance").build(),
+        )
     }
 
     @Test
@@ -207,7 +218,10 @@ class StoreInstancesInstrumentedTest {
                 assertNull(SecureStorageImpl(context, config()).getString(KEY))
 
                 assertEquals(1, resets.size)
-                assertTrue("the neighbour's master key was deleted", keyStore.containsAlias("secure_store_master_key_${namespace}_probe"))
+                assertTrue(
+                    "the neighbour's master key was deleted",
+                    keyStore.containsAlias("secure_store_master_key_${namespace}_probe"),
+                )
                 assertEquals(VALUE, SecureStorageImpl(context, neighbourConfig).getString(KEY))
             } finally {
                 neighbour.reset()
@@ -220,7 +234,11 @@ class StoreInstancesInstrumentedTest {
         runBlocking {
             val default = SecureStorageImpl(context, SecureStoreConfig.DEFAULT)
             // Software keys are allowed so the test also runs on emulators; only the namespace matters here.
-            val highSecurity = SecureStorageImpl(context, SecureStoreConfig.HIGH_SECURITY.toBuilder().keyProtection(KeyProtection.SOFTWARE).build())
+            val highSecurity =
+                SecureStorageImpl(
+                    context,
+                    SecureStoreConfig.HIGH_SECURITY.toBuilder().keyProtection(KeyProtection.SOFTWARE).build(),
+                )
             try {
                 default.putString(KEY, VALUE)
                 highSecurity.putString(KEY, OTHER_VALUE)

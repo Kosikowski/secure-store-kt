@@ -10,9 +10,17 @@ import java.security.GeneralSecurityException
  *
  * @param kind what was stored, "string" or "object", for the message
  */
-internal fun valueWriteFailure(kind: String, key: String, failure: Exception): SecureStoreException =
+internal fun valueWriteFailure(
+    kind: String,
+    key: String,
+    failure: Exception,
+): SecureStoreException =
     when (failure) {
         is SecureStoreException -> failure
-        is GeneralSecurityException -> SecureStoreException.EncryptionException("Failed to encrypt $kind for key: $key", failure)
+        is GeneralSecurityException ->
+            SecureStoreException.EncryptionException(
+                "Failed to encrypt $kind for key: $key",
+                failure,
+            )
         else -> SecureStoreException.StorageException("Failed to store $kind for key: $key", failure)
     }

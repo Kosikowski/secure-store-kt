@@ -32,7 +32,6 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class KeysetProtectionInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "keyset_protection_${System.nanoTime()}"
     private val masterKeyAlias = "secure_store_master_key_$namespace"
@@ -67,7 +66,10 @@ class KeysetProtectionInstrumentedTest {
                 assertTrue("$mode: no master key was created", keyStore().containsAlias(masterKeyAlias))
                 for (keyset in listOf(FILE_KEYSET, PREFS_KEYSET)) {
                     assertFalse("$mode: $keyset is still in cleartext", isCleartext(mode, keyset))
-                    assertTrue("$mode: $keyset is not encrypted with the master key", isEncryptedWithMasterKey(mode, keyset))
+                    assertTrue(
+                        "$mode: $keyset is not encrypted with the master key",
+                        isEncryptedWithMasterKey(mode, keyset),
+                    )
                 }
                 val reopened = SecureStorageImpl(context, config(mode))
                 assertArrayEquals("$mode", CONTENT, reopened.readBlob(BLOB))
@@ -94,20 +96,31 @@ class KeysetProtectionInstrumentedTest {
             assertArrayEquals(CONTENT, storage.readBlob(BLOB))
             assertFalse(isCleartext(StorageMode.DEVICE_PROTECTED, PREFS_KEYSET))
             assertTrue(isEncryptedWithMasterKey(StorageMode.DEVICE_PROTECTED, PREFS_KEYSET))
-            assertEquals("a keyset that was encrypted is not rewritten", fileKeysetBefore, storedKeyset(StorageMode.DEVICE_PROTECTED, FILE_KEYSET))
+            assertEquals(
+                "a keyset that was encrypted is not rewritten",
+                fileKeysetBefore,
+                storedKeyset(StorageMode.DEVICE_PROTECTED, FILE_KEYSET),
+            )
             assertTrue(resets.isEmpty())
         }
 
     @Test
     fun cleartextNameKeyset_isEncryptedOnOpenAndNamesStayFindable() =
         runBlocking {
-            val encryptedNames = config().toBuilder().namespace("${namespace}_names").encryptKeys(true).encryptFileNames(true).build()
+            val encryptedNames =
+                config().toBuilder().namespace(
+                    "${namespace}_names",
+                ).encryptKeys(true).encryptFileNames(true).build()
             try {
                 SecureStorageImpl(context, encryptedNames).apply {
                     putString(KEY, VALUE)
                     saveBlob(BLOB, CONTENT)
                 }
-                val names = Keyset("secure_storage_names_key_${namespace}_names", "secure_storage_names_keyset_pref_${namespace}_names")
+                val names =
+                    Keyset(
+                        "secure_storage_names_key_${namespace}_names",
+                        "secure_storage_names_keyset_pref_${namespace}_names",
+                    )
                 storeInCleartext(names, "${masterKeyAlias}_names")
                 assertTrue(isCleartext(StorageMode.DEVICE_PROTECTED, names))
 
@@ -157,8 +170,16 @@ class KeysetProtectionInstrumentedTest {
 
     private class Keyset(val file: String, val key: String)
 
-    private val FILE_KEYSET get() = Keyset("secure_storage_tink_key_$namespace", "secure_storage_tink_keyset_pref_$namespace")
-    private val PREFS_KEYSET get() = Keyset("secure_storage_prefs_key_$namespace", "secure_storage_prefs_keyset_pref_$namespace")
+    private val FILE_KEYSET get() =
+        Keyset(
+            "secure_storage_tink_key_$namespace",
+            "secure_storage_tink_keyset_pref_$namespace",
+        )
+    private val PREFS_KEYSET get() =
+        Keyset(
+            "secure_storage_prefs_key_$namespace",
+            "secure_storage_prefs_keyset_pref_$namespace",
+        )
 
     private fun StorageMode.storage(): Context =
         when (this) {
@@ -167,7 +188,10 @@ class KeysetProtectionInstrumentedTest {
         }
 
     /** Without a master key URI Tink writes the keyset in cleartext, as it does when the Keystore fails. */
-    private fun createCleartextKeyset(mode: StorageMode, keyset: Keyset): Aead {
+    private fun createCleartextKeyset(
+        mode: StorageMode,
+        keyset: Keyset,
+    ): Aead {
         AeadConfig.register()
         return AndroidKeysetManager.Builder()
             .withSharedPref(KeysetStorageContext(mode.storage()), keyset.key, keyset.file)
@@ -178,36 +202,75 @@ class KeysetProtectionInstrumentedTest {
     }
 
     /** Replaces a keyset the store encrypted with the same keyset in cleartext. */
-    private fun storeInCleartext(keyset: Keyset, alias: String = masterKeyAlias) {
+    private fun storeInCleartext(
+        keyset: Keyset,
+        alias: String = masterKeyAlias,
+    ) {
         val handle: KeysetHandle =
-            TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(StorageMode.DEVICE_PROTECTED, keyset)), masterKey(alias), ByteArray(0), RegistryConfiguration.get())
-        val cleartext = TinkProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get(), RegistryConfiguration.get())
+            TinkProtoKeysetFormat.parseEncryptedKeyset(
+                Hex.decode(storedKeyset(StorageMode.DEVICE_PROTECTED, keyset)),
+                masterKey(alias),
+                ByteArray(0),
+                RegistryConfiguration.get(),
+            )
+        val cleartext =
+            TinkProtoKeysetFormat.serializeKeyset(
+                handle,
+                InsecureSecretKeyAccess.get(),
+                RegistryConfiguration.get(),
+            )
         assertTrue(
             StorageMode.DEVICE_PROTECTED.storage().getSharedPreferences(keyset.file, Context.MODE_PRIVATE)
                 .edit().putString(keyset.key, Hex.encode(cleartext)).commit(),
         )
     }
 
-    private fun storedKeyset(mode: StorageMode, keyset: Keyset): String =
-        mode.storage().getSharedPreferences(keyset.file, Context.MODE_PRIVATE).getString(keyset.key, null)!!
+    private fun storedKeyset(
+        mode: StorageMode,
+        keyset: Keyset,
+    ): String = mode.storage().getSharedPreferences(keyset.file, Context.MODE_PRIVATE).getString(keyset.key, null)!!
 
     /**
      * Whether the stored keyset can be used without the master key. Parsing alone does not tell: the
      * bytes of an encrypted keyset now and then parse as a keyset, whose "keys" are then unusable.
      */
-    private fun isCleartext(mode: StorageMode, keyset: Keyset): Boolean {
+    private fun isCleartext(
+        mode: StorageMode,
+        keyset: Keyset,
+    ): Boolean {
         AeadConfig.register()
         DeterministicAeadConfig.register()
         val handle =
-            runCatching { TinkProtoKeysetFormat.parseKeyset(Hex.decode(storedKeyset(mode, keyset)), InsecureSecretKeyAccess.get(), RegistryConfiguration.get()) }
+            runCatching {
+                TinkProtoKeysetFormat.parseKeyset(
+                    Hex.decode(storedKeyset(mode, keyset)),
+                    InsecureSecretKeyAccess.get(),
+                    RegistryConfiguration.get(),
+                )
+            }
                 .getOrNull() ?: return false
-        return listOf(Aead::class.java, DeterministicAead::class.java).any { runCatching { handle.getPrimitive(RegistryConfiguration.get(), it) }.isSuccess }
+        return listOf(Aead::class.java, DeterministicAead::class.java).any {
+            runCatching { handle.getPrimitive(RegistryConfiguration.get(), it) }.isSuccess
+        }
     }
 
-    private fun isEncryptedWithMasterKey(mode: StorageMode, keyset: Keyset): Boolean =
-        runCatching { TinkProtoKeysetFormat.parseEncryptedKeyset(Hex.decode(storedKeyset(mode, keyset)), masterKey(), ByteArray(0), RegistryConfiguration.get()) }.isSuccess
+    private fun isEncryptedWithMasterKey(
+        mode: StorageMode,
+        keyset: Keyset,
+    ): Boolean =
+        runCatching {
+            TinkProtoKeysetFormat.parseEncryptedKeyset(
+                Hex.decode(storedKeyset(mode, keyset)),
+                masterKey(),
+                ByteArray(0),
+                RegistryConfiguration.get(),
+            )
+        }.isSuccess
 
-    private fun masterKey(alias: String = masterKeyAlias): Aead = AndroidKeystoreKmsClient().getAead("android-keystore://$alias")
+    private fun masterKey(alias: String = masterKeyAlias): Aead =
+        AndroidKeystoreKmsClient().getAead(
+            "android-keystore://$alias",
+        )
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 

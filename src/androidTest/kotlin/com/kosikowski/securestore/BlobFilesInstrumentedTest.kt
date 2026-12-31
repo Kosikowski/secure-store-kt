@@ -15,7 +15,6 @@ import java.security.KeyStore
 
 @RunWith(AndroidJUnit4::class)
 class BlobFilesInstrumentedTest {
-
     private val context: Context = ApplicationProvider.getApplicationContext<Context>().applicationContext
     private val namespace = "blob_files_${System.nanoTime()}"
     private val config =
@@ -23,13 +22,16 @@ class BlobFilesInstrumentedTest {
             .namespace(namespace)
             .decryptionFailurePolicy(DecryptionFailurePolicy.THROW_EXCEPTION)
             .build()
-    private val partialDirectory = File(context.createDeviceProtectedStorageContext().filesDir, "secure_blobs_$namespace.partial")
+    private val partialDirectory =
+        File(context.createDeviceProtectedStorageContext().filesDir, "secure_blobs_$namespace.partial")
 
     @After
     fun tearDown() =
         runBlocking {
             SecureStorageImpl(context, config).reset()
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
+            KeyStore.getInstance(
+                "AndroidKeyStore",
+            ).apply { load(null) }.deleteEntry("secure_store_master_key_$namespace")
         }
 
     @Test
