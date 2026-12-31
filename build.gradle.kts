@@ -12,7 +12,7 @@ plugins {
 }
 
 group = "io.github.kosikowski"
-version = "1.1.0"
+version = "1.2.0"
 
 android {
     namespace = "com.kosikowski.securestore"

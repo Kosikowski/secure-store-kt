@@ -6,6 +6,7 @@ Currently supported versions with security updates:
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 1.2.x   | :white_check_mark: |
 | 1.1.x   | :white_check_mark: |
 | 1.0.x   | :white_check_mark: |
 
@@ -177,7 +178,7 @@ val storage = SecureStorageImpl(context, SecureStoreConfig.DEFAULT)
 ```kotlin
 dependencies {
     // Always use the latest version
-    implementation("io.github.kosikowski:securestore:1.1.0")
+    implementation("io.github.kosikowski:securestore:1.2.0")
 }
 ```
 
