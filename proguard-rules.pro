@@ -1,32 +1,14 @@
-# Keep SecureStorage interface and implementation
-}
-    *;
--keepclassmembers @kotlinx.serialization.Serializable class ** {
-# Keep data classes used with serialization
+# Rules for building this library. They apply only if minification is enabled for the library itself;
+# apps that use it get consumer-rules.pro.
 
-}
-    kotlinx.serialization.KSerializer serializer(...);
--keepclasseswithmembers class com.kosikowski.securestore.** {
-}
-    *** Companion;
--keepclassmembers class com.kosikowski.securestore.** {
--keep,includedescriptorclasses class com.kosikowski.securestore.**$$serializer { *; }
-
-}
-    kotlinx.serialization.KSerializer serializer(...);
--keepclasseswithmembers class kotlinx.serialization.json.** {
-}
-    *** Companion;
--keepclassmembers class kotlinx.serialization.json.** {
-
--dontnote kotlinx.serialization.AnnotationsKt
--keepattributes *Annotation*, InnerClasses
-# Keep kotlinx.serialization
-
--dontwarn com.google.crypto.tink.**
--keep class com.google.crypto.tink.** { *; }
-# Keep Tink classes
-
--keep class com.kosikowski.securestore.SecureStorageImpl { *; }
+# Public API
 -keep interface com.kosikowski.securestore.SecureStorage { *; }
+-keep class com.kosikowski.securestore.SecureStorageImpl { public *; }
+-keep class com.kosikowski.securestore.SecureStoreConfig { public *; }
+-keep class com.kosikowski.securestore.SecureStoreConfig$Builder { public *; }
+-keep class com.kosikowski.securestore.SecureStoreInfo { public *; }
+-keep class com.kosikowski.securestore.SecureStoreException { public *; }
+-keep class com.kosikowski.securestore.SecureStoreException$* { public *; }
+-keep enum com.kosikowski.securestore.* { *; }
 
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions

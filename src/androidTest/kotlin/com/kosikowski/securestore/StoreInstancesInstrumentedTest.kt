@@ -135,6 +135,87 @@ class StoreInstancesInstrumentedTest {
     }
 
     @Test
+    fun sameNamespaceStoringEntriesDifferently_isRejected() {
+        SecureStorageImpl(context, config())
+
+        val differing =
+            listOf(
+                config().toBuilder().encryptKeys(true).build(),
+                config().toBuilder().encryptFileNames(true).build(),
+                config().toBuilder().useAssociatedData(false).build(),
+            )
+        differing.forEach { assertThrows(IllegalArgumentException::class.java) { SecureStorageImpl(context, it) } }
+    }
+
+    @Test
+    fun sameNamespaceWithSettingsThatDoNotChangeHowEntriesAreStored_isAccepted() =
+        runBlocking {
+            val writer = SecureStorageImpl(context, config())
+            writer.putString(KEY, VALUE)
+            writer.saveBlob(BLOB, BLOB_CONTENT)
+
+            val others =
+                listOf(
+                    config().toBuilder().decryptionFailurePolicy(DecryptionFailurePolicy.DELETE_AND_RETURN_NULL).build(),
+                    config().toBuilder().encryption(EncryptionAlgorithm.CHACHA20_POLY1305).build(),
+                    config().toBuilder().secureMemory(true).keysetLossPolicy(KeysetLossPolicy.THROW).build(),
+                )
+
+            others.forEach {
+                val storage = SecureStorageImpl(context, it)
+                assertEquals(VALUE, storage.getString(KEY))
+                assertArrayEquals(BLOB_CONTENT, storage.readBlob(BLOB))
+            }
+        }
+
+    @Test
+    fun sameNamespaceInTheOtherStorageMode_mayStoreEntriesDifferently() =
+        runBlocking {
+            SecureStorageImpl(context, config())
+            val credentialProtected = config().toBuilder().storageMode(StorageMode.CREDENTIAL_PROTECTED).encryptKeys(true).build()
+
+            val storage = SecureStorageImpl(context, credentialProtected)
+            try {
+                storage.putString(KEY, VALUE)
+                assertEquals(VALUE, storage.getString(KEY))
+            } finally {
+                storage.reset()
+            }
+        }
+
+    @Test
+    fun defaultAndPerformancePresets_cannotShareTheDefaultNamespace() {
+        SecureStorageImpl(context, SecureStoreConfig.DEFAULT)
+
+        assertThrows(IllegalArgumentException::class.java) { SecureStorageImpl(context, SecureStoreConfig.PERFORMANCE) }
+        // With its own namespace it can be used next to DEFAULT.
+        SecureStorageImpl(context, SecureStoreConfig.PERFORMANCE.toBuilder().namespace("${namespace}_performance").build())
+    }
+
+    @Test
+    fun recoveringALostMasterKey_keepsTheMasterKeyOfANamespaceNamedLikeTheProbe() =
+        runBlocking {
+            // Up to 1.1.0 the Keystore probe of namespace N used the alias of the master key of namespace N_probe.
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val neighbourConfig = config().toBuilder().namespace("${namespace}_probe").build()
+            val neighbour = SecureStorageImpl(context, neighbourConfig)
+            try {
+                neighbour.putString(KEY, VALUE)
+                SecureStorageImpl(context, config()).putString(KEY, VALUE)
+                keyStore.deleteEntry("secure_store_master_key_$namespace")
+
+                assertNull(SecureStorageImpl(context, config()).getString(KEY))
+
+                assertEquals(1, resets.size)
+                assertTrue("the neighbour's master key was deleted", keyStore.containsAlias("secure_store_master_key_${namespace}_probe"))
+                assertEquals(VALUE, SecureStorageImpl(context, neighbourConfig).getString(KEY))
+            } finally {
+                neighbour.reset()
+                keyStore.deleteEntry("secure_store_master_key_${namespace}_probe")
+            }
+        }
+
+    @Test
     fun defaultAndHighSecurityPresets_keepTheirDataApart() =
         runBlocking {
             val default = SecureStorageImpl(context, SecureStoreConfig.DEFAULT)

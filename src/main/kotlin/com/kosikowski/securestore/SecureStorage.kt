@@ -78,7 +78,8 @@ interface SecureStorage {
     /**
      * Reads an object stored under [key].
      *
-     * Returns null when the entry is missing or fails to deserialize.
+     * Returns null when the entry is missing or fails to deserialize. An entry that fails to deserialize
+     * is kept under every [DecryptionFailurePolicy]: it decrypted, so it is not corrupted.
      *
      * @param key The unique identifier for the object
      * @param serializer The kotlinx.serialization serializer for the object
@@ -101,8 +102,13 @@ interface SecureStorage {
     /**
      * Stores an arbitrary byte array inside an encrypted file with the given [fileName].
      *
+     * Unless [SecureStoreConfig.encryptFileNames] is enabled, [fileName] is the name of the file and must
+     * be a plain file name: not empty, not "." or "..", and without '/'. This applies to every blob
+     * operation. [payload] is not modified.
+     *
      * @param fileName The name of the encrypted file
      * @param payload The byte array to encrypt and store
+     * @throws IllegalArgumentException if [fileName] is not a plain file name
      * @throws SecureStoreException.EncryptionException if encryption fails
      * @throws SecureStoreException.StorageException if file write fails
      */
@@ -115,7 +121,9 @@ interface SecureStorage {
      *
      * @param fileName The name of the encrypted file
      * @return The decrypted byte array, or null if not found or decryption fails
+     * @throws IllegalArgumentException if [fileName] is not a plain file name
      * @throws SecureStoreException.DecryptionException if configured to throw on failure
+     * @throws SecureStoreException.StorageException if the file exists but cannot be read
      */
     suspend fun readBlob(fileName: String): ByteArray?
 
@@ -124,7 +132,8 @@ interface SecureStorage {
      *
      * @param fileName The name of the file to delete
      * @return true if the file was removed, false if it didn't exist
-     * @throws SecureStoreException.StorageException if deletion fails for other reasons
+     * @throws IllegalArgumentException if [fileName] is not a plain file name
+     * @throws SecureStoreException.StorageException if the file exists and cannot be deleted
      */
     suspend fun deleteBlob(fileName: String): Boolean
 
@@ -133,6 +142,7 @@ interface SecureStorage {
      *
      * @param fileName The name of the file to check
      * @return true if the file exists, false otherwise
+     * @throws IllegalArgumentException if [fileName] is not a plain file name
      */
     suspend fun blobExists(fileName: String): Boolean
 
@@ -159,7 +169,7 @@ interface SecureStorage {
      * keysets, so existing data remains readable; a value or blob is encrypted with the new key the next
      * time it is written. Names keep their key, because an encrypted name must not change to be found.
      *
-     * @throws SecureStoreException.KeystoreException if a keyset cannot be updated
+     * @throws SecureStoreException.KeystoreException if a keyset cannot be updated or saved
      */
     suspend fun rotateKeys()
 
@@ -186,7 +196,8 @@ interface SecureStorage {
     /**
      * Returns metadata about the secure store.
      *
-     * This is a non-suspending function as it returns cached configuration data.
+     * Not suspending, but not free either: [SecureStoreInfo.isHardwareBacked] is read from the Android
+     * Keystore on every call, so avoid calling it repeatedly on the main thread.
      *
      * @return Information about the store configuration and state
      */

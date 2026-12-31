@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Blob names are checked when `encryptFileNames` is off, where the name is the name of the file. `saveBlob`, `readBlob`, `deleteBlob` and `blobExists` throw `IllegalArgumentException` for an empty name, `.`, `..` and names containing `/` or a NUL character. Before, a name such as `../../shared_prefs/x.xml` read, wrote or deleted a file anywhere in the app's storage, and `deleteBlob("")` deleted the blob directory when it was empty. Names are not restricted when `encryptFileNames` is on
+- Keysets are never left in cleartext. Tink stores a keyset unencrypted, with only a log message, when the Android Keystore fails while the keyset is created, and keeps using it that way. On open, a keyset the master key does not decrypt is now encrypted with it, and the store throws `InitializationException` while that is not possible
+
+### Changed
+
+- `secureMemory` no longer zeroes the `payload` array passed to `saveBlob`. It wipes only the store's own temporary copies; the caller's arrays are never changed
+- `getObject` never deletes a value that decrypts but does not fit the serializer. Under `DecryptionFailurePolicy.DELETE_AND_RETURN_NULL` (used by `HIGH_SECURITY`) such a value was deleted, so an app update that changed a stored class erased the value. It now returns null and keeps it
+- `readBlob` throws `StorageException` when the blob file exists but cannot be read. The read error was treated as a decryption failure: hidden by `RETURN_NULL` and answered by deleting the blob under `DELETE_AND_RETURN_NULL`
+- Creating a store whose storage mode and namespace are already used in the process with a different `encryptKeys`, `encryptFileNames` or `useAssociatedData` throws `IllegalArgumentException`, as a different `masterKeyAlias` already did. Neither store could read what the other wrote, and with `DELETE_AND_RETURN_NULL` one deleted the other's entries. `DEFAULT` and `PERFORMANCE` therefore cannot both be used with the `default` namespace in one process
+- `deleteBlob` throws `StorageException` when the file exists and cannot be deleted, as documented; it returned false
+- `clearAll` throws `StorageException` when a blob cannot be deleted or the blob directory cannot be listed; it ignored both
+- `rotateKeys` throws `KeystoreException` for every failure to update a keyset; a failure to save it escaped as `IOException`
+- `putString` and `putObject` throw `EncryptionException` when encryption fails, as documented; they threw `StorageException`
+- With `DecryptionFailurePolicy.THROW_EXCEPTION`, the `DecryptionException` for a value is no longer wrapped in a second one
+- kotlinx-coroutines and kotlinx-serialization are `api` dependencies: `CoroutineDispatcher` and `KSerializer` are part of the public API. The unused `androidx.core:core-ktx` dependency is gone
+- Tink is updated from 1.12.0 to 1.24.0. It depends on `androidx.annotation:annotation-jvm` 1.8.2; an app that still resolves `androidx.annotation:annotation` to an old version that holds the classes itself (such as 1.2.0) gets duplicate classes and has to raise it
+- Built with Kotlin 2.0.21 (was 1.9.22), Android Gradle Plugin 8.7.3 and compileSdk 35, against kotlinx-coroutines 1.9.0 and kotlinx-serialization 1.7.3. Apps need Kotlin 1.9 or later, as before
+- The consumer R8 rules no longer keep all of Tink, which stopped apps from shrinking it. Tink ships the one rule it needs
+
+### Fixed
+
+- Recovery from a lost master key could delete the master key of another store. The Keystore probe key of namespace `N` used the alias of the master key of namespace `N_probe`
+- With `DELETE_AND_RETURN_NULL`, the deletion of a value that cannot be decrypted is written at once. It was queued, and a write still queued when `reset()` deleted the file brought the file back with the old values
+- With `KeyProtection.HARDWARE_REQUIRED` on a device without secure hardware, the first operation created the keysets before it threw `HardwareRequiredException`, and every later one opened them again. The master key is now created and checked before any keyset is written, so nothing but that key is left behind, and an instance remembers a failed check. A failure of the check itself throws `KeystoreException`
+- `proguard-rules.pro` had its lines in reverse order and was not valid
+
 ## [1.1.0] - 2026-09-16
 
 ### Added

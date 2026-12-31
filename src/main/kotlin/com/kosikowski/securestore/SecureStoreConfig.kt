@@ -74,7 +74,11 @@ enum class StorageMode {
 }
 
 /**
- * Behavior when decryption fails (e.g., corrupted data, key issues).
+ * Behavior when a stored value or blob cannot be decrypted (e.g., corrupted data, key issues).
+ *
+ * The policy covers decryption only. A blob file that cannot be read fails with
+ * [SecureStoreException.StorageException] under every policy, and a value that decrypts but does not fit
+ * the serializer passed to [SecureStorage.getObject] is never deleted.
  */
 enum class DecryptionFailurePolicy {
     /**
@@ -88,7 +92,7 @@ enum class DecryptionFailurePolicy {
     THROW_EXCEPTION,
 
     /**
-     * Delete the corrupted entry and return null.
+     * Delete the entry that cannot be decrypted and return null.
      */
     DELETE_AND_RETURN_NULL,
 }
@@ -139,7 +143,7 @@ enum class KeysetLossPolicy {
  * @property namespace Custom namespace for key storage (allows multiple independent stores)
  * @property masterKeyAlias Master key alias in Android Keystore
  * @property ioDispatcher Coroutine dispatcher for IO operations
- * @property secureMemory Whether to wipe sensitive data from memory after use
+ * @property secureMemory Whether to wipe the store's own temporary copies of values from memory after use
  * @property enableKeyRotation Has no effect; see [SecureStorage.rotateKeys]
  * @property keysetLossPolicy Policy when the keysets can no longer be opened
  * @property onKeysetReset Called when [KeysetLossPolicy.RESET] discarded the stored data
@@ -228,7 +232,9 @@ class SecureStoreConfig private constructor(
 
         /**
          * Set namespace for isolated storage instances.
-         * Allows multiple independent SecureStore instances.
+         * Allows multiple independent SecureStore instances. Stores that share a namespace share its
+         * entries and must use the same [masterKeyAlias], [encryptKeys], [encryptFileNames] and
+         * [useAssociatedData]; [SecureStorageImpl] rejects a store that does not.
          * Default: "default"
          */
         fun namespace(ns: String) = apply {
@@ -255,7 +261,9 @@ class SecureStoreConfig private constructor(
 
         /**
          * Enable secure memory wiping.
-         * When enabled, byte arrays containing sensitive data are zeroed after use.
+         * When enabled, the byte arrays the store creates while encrypting and decrypting values are
+         * zeroed after use. Arrays and strings that belong to the caller are never changed: the payload
+         * passed to [SecureStorage.saveBlob] and whatever a read returns are the caller's to wipe.
          * May have slight performance impact.
          * Default: false
          */
@@ -346,7 +354,7 @@ class SecureStoreConfig private constructor(
          * - Master key required to be in secure hardware
          * - Encrypted keys and file names
          * - Secure memory wiping
-         * - Corrupted entries are deleted
+         * - Entries that cannot be decrypted are deleted
          */
         val HIGH_SECURITY: SecureStoreConfig = Builder()
             .namespace("high_security")
@@ -362,7 +370,8 @@ class SecureStoreConfig private constructor(
         /**
          * Performance-optimized configuration.
          * - Namespace "default", like [DEFAULT]. The two store values differently (see
-         *   [useAssociatedData]), so to use both, give one of them its own namespace with [toBuilder]
+         *   [useAssociatedData]), so they cannot both be used as they are in one process: give one of
+         *   them its own namespace with [toBuilder]
          * - ChaCha20-Poly1305 (faster on devices without AES-NI)
          * - No hardware requirement
          * - No metadata encryption

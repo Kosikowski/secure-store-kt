@@ -1,5 +1,6 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 import com.vanniktech.maven.publish.SonatypeHost
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
@@ -19,7 +20,6 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
@@ -39,21 +39,23 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
 
-    kotlinOptions {
-        jvmTarget = "17"
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
 dependencies {
-    // Kotlin
-    implementation(libs.bundles.kotlin)
+    // Kotlin. Coroutines and serialization are part of the public API (CoroutineDispatcher, KSerializer),
+    // so consumers need them on their compile classpath.
+    implementation(libs.kotlin.stdlib)
+    api(libs.kotlinx.coroutines.android)
+    api(libs.kotlinx.serialization.json)
 
     // Google Tink for encryption
     implementation(libs.tink.android)
-
-    // AndroidX
-    implementation(libs.androidx.core.ktx)
 
     // Testing
     testImplementation(libs.bundles.test)
@@ -132,7 +134,6 @@ ktlint {
     outputColorName.set("RED")
     ignoreFailures.set(false)
     enableExperimentalRules.set(true)
-    disabledRules.set(setOf("no-wildcard-imports"))
     filter {
         exclude("**/generated/**")
         exclude("**/build/**")
@@ -149,7 +150,7 @@ tasks.register("installGitHooks", Copy::class) {
         include("*")
     }
     into(".git/hooks")
-    fileMode = 0b111101101 // 755 in octal - executable permissions
+    filePermissions { unix("rwxr-xr-x") }
     doLast {
         logger.lifecycle("✅ Git hooks installed successfully!")
         logger.lifecycle("Hooks will run automatically on git operations.")
